@@ -201,7 +201,7 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
   };
 
   return (
-    <main className="flex h-[calc(100vh-45px)] w-full flex-col overflow-hidden p-2.5">
+    <main className="flex h-[calc(100vh-78px)] w-full flex-col overflow-hidden p-2.5">
       <PoolScanner
         mode={poolMode}
         pools={pools}

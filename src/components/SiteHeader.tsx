@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { SignalMark, SolanaIcon } from "./BrandIcons";
+import { TrendingTicker } from "./TrendingTicker";
 
 export function SiteHeader() {
   const router = useRouter();
@@ -60,6 +61,7 @@ export function SiteHeader() {
           </button>
         </form>
       </div>
+      <TrendingTicker />
     </header>
   );
 }
