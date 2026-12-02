@@ -13,6 +13,7 @@ interface CacheEntry<T> {
 }
 
 const memoryCache = new Map<string, CacheEntry<unknown>>();
+let upstreamRateLimitedUntil = 0;
 
 function getCached<T>(key: string): T | null {
   const entry = memoryCache.get(key);
@@ -79,11 +80,29 @@ async function fetchJsonWithCache<T>(
   const hit = getCached<T>(cacheKey);
   if (hit) return { data: hit, cached: true };
 
+  // If we recently hit a 429 rate limit, serve stale cache immediately instead of hammering upstream
+  if (Date.now() < upstreamRateLimitedUntil) {
+    const stale = getStale<T>(cacheKey);
+    if (stale) return { data: stale, cached: true, stale: true };
+    const waitSec = Math.max(1, Math.ceil((upstreamRateLimitedUntil - Date.now()) / 1000));
+    throw new Error(`Rate limit cooldown (${waitSec}s remaining). Add a CoinGecko Pro/Demo key for higher limits.`);
+  }
+
   try {
     const res = await fetch(url, {
       headers,
       next: { revalidate: Math.floor(ttlMs / 1000) },
     });
+
+    if (res.status === 429) {
+      const retryAfterSec = Number(res.headers.get("retry-after")) || 45;
+      upstreamRateLimitedUntil = Date.now() + Math.min(90, Math.max(20, retryAfterSec)) * 1000;
+      const stale = getStale<T>(cacheKey);
+      if (stale) return { data: stale, cached: true, stale: true };
+      throw new Error(
+        `CoinGecko/GeckoTerminal rate limit reached (429). Cooling down for ${retryAfterSec}s.`
+      );
+    }
 
     if (!res.ok) {
       const stale = getStale<T>(cacheKey);
@@ -245,18 +264,20 @@ export async function fetchSolanaTrendingPools(): Promise<{
 }> {
   const cfg = getCoinGeckoConfig();
   const headers = getOnchainHeaders(cfg);
+  const ttlP1 = cfg.tier === "pro" ? 15_000 : 45_000;
+  const ttlP2 = cfg.tier === "pro" ? 30_000 : 120_000;
   const [p1, p2] = await Promise.all([
     fetchJsonWithCache<GtPoolsResponse>(
       "gt:solana-trending-pools:p1",
       `${cfg.onchainBase}/networks/solana/trending_pools?include=base_token,quote_token,dex&page=1`,
       headers,
-      15_000
+      ttlP1
     ),
     fetchJsonWithCache<GtPoolsResponse>(
       "gt:solana-trending-pools:p2",
       `${cfg.onchainBase}/networks/solana/trending_pools?include=base_token,quote_token,dex&page=2`,
       headers,
-      20_000
+      ttlP2
     ).catch(() => null),
   ]);
 
@@ -273,18 +294,20 @@ export async function fetchSolanaNewPools(): Promise<{
 }> {
   const cfg = getCoinGeckoConfig();
   const headers = getOnchainHeaders(cfg);
+  const ttlP1 = cfg.tier === "pro" ? 15_000 : 45_000;
+  const ttlP2 = cfg.tier === "pro" ? 30_000 : 120_000;
   const [p1, p2] = await Promise.all([
     fetchJsonWithCache<GtPoolsResponse>(
       "gt:solana-new-pools:p1",
       `${cfg.onchainBase}/networks/solana/new_pools?include=base_token,quote_token,dex&page=1`,
       headers,
-      15_000
+      ttlP1
     ),
     fetchJsonWithCache<GtPoolsResponse>(
       "gt:solana-new-pools:p2",
       `${cfg.onchainBase}/networks/solana/new_pools?include=base_token,quote_token,dex&page=2`,
       headers,
-      20_000
+      ttlP2
     ).catch(() => null),
   ]);
 

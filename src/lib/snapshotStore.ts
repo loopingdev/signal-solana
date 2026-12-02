@@ -14,14 +14,21 @@ export interface PoolSnapshot {
 }
 
 const CACHE_DIR = path.join(process.cwd(), ".cache");
+const IS_PRO_PLAN =
+  Boolean(process.env.COINGECKO_API_KEY?.trim()) &&
+  process.env.COINGECKO_API_PLAN?.trim().toLowerCase() === "pro";
+
 const UPSTREAM_REFRESH_MS = Math.max(
-  5_000,
-  Number(process.env.POOL_REFRESH_MS || 15_000)
+  10_000,
+  Number(process.env.POOL_REFRESH_MS || (IS_PRO_PLAN ? 15_000 : 45_000))
 );
+
+const ERROR_BACKOFF_MS = 60_000;
 
 const memorySnapshots: Partial<Record<PoolFeedMode, PoolSnapshot>> = {};
 const inFlightRefreshes: Partial<Record<PoolFeedMode, Promise<PoolSnapshot>>> = {};
 const lastVisitorAtMs: Partial<Record<PoolFeedMode, number>> = {};
+const backoffUntilMs: Partial<Record<PoolFeedMode, number>> = {};
 
 // If no visitor has requested a feed within this window, upstream refreshes remain completely paused.
 const VISITOR_ACTIVE_WINDOW_MS = 30_000;
@@ -118,18 +125,47 @@ export async function getSharedPoolSnapshot(mode: PoolFeedMode): Promise<PoolSna
     return refreshSnapshot(mode);
   }
 
-  // Only trigger a background refresh when a live visitor is active and the snapshot is stale
+  // Only trigger a background refresh when a live visitor is active, not in backoff, and snapshot is stale
+  const inBackoff = now < (backoffUntilMs[mode] ?? 0);
   if (
     hasActiveVisitor(mode) &&
+    !inBackoff &&
     now - current.fetchedAtMs >= UPSTREAM_REFRESH_MS &&
     !inFlightRefreshes[mode]
   ) {
     void refreshSnapshot(mode).catch(() => {
-      // Keep serving last good snapshot if upstream rate-limits or hiccups
+      // Back off for 60s on 429/upstream error so we never hammer CoinGecko/GeckoTerminal
+      backoffUntilMs[mode] = Date.now() + ERROR_BACKOFF_MS;
     });
   }
 
   return current;
+}
+
+export async function searchPoolsInSnapshots(query: string): Promise<SolanaPoolItem[]> {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const modes: PoolFeedMode[] = ["trending", "new"];
+  const seen = new Set<string>();
+  const matches: SolanaPoolItem[] = [];
+
+  for (const mode of modes) {
+    const snap = memorySnapshots[mode] ?? (await readDiskSnapshot(mode));
+    if (!snap) continue;
+    for (const p of snap.pools) {
+      if (seen.has(p.poolAddress)) continue;
+      if (
+        p.baseTokenSymbol.toLowerCase().includes(q) ||
+        p.baseTokenName.toLowerCase().includes(q) ||
+        p.baseTokenAddress.toLowerCase().includes(q) ||
+        p.poolAddress.toLowerCase().includes(q)
+      ) {
+        seen.add(p.poolAddress);
+        matches.push(p);
+      }
+    }
+  }
+  return matches;
 }
 
 export async function findPoolInSnapshots(

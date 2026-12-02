@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { searchSolanaPools } from "@/lib/coingecko";
+import { searchPoolsInSnapshots } from "@/lib/snapshotStore";
 import type { SolanaPoolItem } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -12,29 +13,30 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ ok: true, suggestions: [] });
   }
 
-  try {
-    const pools = await searchSolanaPools(q);
+  const [localMatches, remoteMatches] = await Promise.all([
+    searchPoolsInSnapshots(q).catch(() => []),
+    searchSolanaPools(q).catch(() => []),
+  ]);
 
-    // Deduplicate by base token address, keeping the highest-liquidity pool per token
-    const byToken = new Map<string, SolanaPoolItem>();
-    for (const pool of pools) {
-      const key = pool.baseTokenAddress || pool.id;
-      const existing = byToken.get(key);
-      if (!existing || pool.reserveUsd > existing.reserveUsd) {
-        byToken.set(key, pool);
-      }
+  const combined = [...remoteMatches, ...localMatches];
+
+  // Deduplicate by base token address, keeping the highest-liquidity pool per token
+  const byToken = new Map<string, SolanaPoolItem>();
+  for (const pool of combined) {
+    const key = pool.baseTokenAddress || pool.id;
+    const existing = byToken.get(key);
+    if (!existing || pool.reserveUsd > existing.reserveUsd) {
+      byToken.set(key, pool);
     }
-
-    const suggestions = Array.from(byToken.values())
-      .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
-      .slice(0, 8);
-
-    return NextResponse.json({
-      ok: true,
-      query: q,
-      suggestions,
-    });
-  } catch {
-    return NextResponse.json({ ok: true, query: q, suggestions: [] });
   }
+
+  const suggestions = Array.from(byToken.values())
+    .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
+    .slice(0, 8);
+
+  return NextResponse.json({
+    ok: true,
+    query: q,
+    suggestions,
+  });
 }

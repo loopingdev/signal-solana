@@ -57,7 +57,7 @@ export function SiteHeader() {
       } finally {
         if (!cancelled) setSearching(false);
       }
-    }, 280);
+    }, 450);
 
     return () => {
       cancelled = true;
