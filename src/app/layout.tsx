@@ -25,6 +25,9 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   applicationName: "SIGNAL",
+  authors: [{ name: "loopingdev", url: "https://github.com/loopingdev" }],
+  creator: "loopingdev",
+  publisher: "loopingdev",
   title: {
     default: "SIGNAL — Solana Ecosystem Intelligence",
     template: "%s | SIGNAL — Solana Ecosystem Intelligence",
@@ -42,7 +45,11 @@ export const metadata: Metadata = {
     "SIGNAL",
   ],
   icons: {
-    icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
+    icon: [
+      { url: "/logo.svg", type: "image/svg+xml" },
+      { url: "/logo.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/logo.png", sizes: "512x512", type: "image/png" }],
     shortcut: ["/logo.svg"],
   },
   openGraph: {

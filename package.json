@@ -2,6 +2,7 @@
   "name": "signal-solana",
   "version": "0.1.0",
   "private": true,
+  "author": "loopingdev",
   "description": "SIGNAL — Solana Ecosystem Intelligence. Discover Solana before everyone talks about it.",
   "scripts": {
     "dev": "next dev",
