@@ -3,16 +3,18 @@ import React from "react";
 export function SignalMark({ className = "h-5 w-5" }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 64 64"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       aria-hidden="true"
     >
-      <rect x="2" y="13" width="3.5" height="9" rx="1" fill="currentColor" opacity="0.45" />
-      <rect x="7.5" y="9" width="3.5" height="13" rx="1" fill="currentColor" opacity="0.7" />
-      <rect x="13" y="5" width="3.5" height="17" rx="1" fill="currentColor" />
-      <rect x="18.5" y="2" width="3.5" height="20" rx="1" fill="#10B981" />
+      <rect x="2" y="2" width="60" height="60" rx="14" fill="#0B0E14" stroke="#232732" strokeWidth="3" />
+      <rect x="14" y="34" width="7" height="16" rx="2" fill="#52525B" />
+      <rect x="24" y="26" width="7" height="24" rx="2" fill="#A1A1AA" />
+      <rect x="34" y="18" width="7" height="32" rx="2" fill="#F4F4F5" />
+      <rect x="44" y="12" width="7" height="38" rx="2" fill="#10B981" />
+      <circle cx="47.5" cy="12" r="3" fill="#34D399" />
     </svg>
   );
 }

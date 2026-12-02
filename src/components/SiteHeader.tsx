@@ -110,16 +110,16 @@ export function SiteHeader() {
           href="/"
           className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
         >
-          <div className="flex h-7 w-7 items-center justify-center rounded border border-zinc-800 bg-[#111318] text-zinc-100">
-            <SignalMark className="h-4 w-4" />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-bold tracking-wider text-white">SIGNAL</span>
-            <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#111318] px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-300">
-              <SolanaIcon className="h-3 w-3 text-emerald-400" />
-              SOLANA
-            </span>
-            <span className="hidden text-[11px] text-zinc-500 md:inline">
+          <SignalMark className="h-8 w-8 shrink-0" />
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold tracking-wider text-white">SIGNAL</span>
+              <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#111318] px-1.5 py-0.5 font-mono text-[10px] font-medium text-zinc-300">
+                <SolanaIcon className="h-3 w-3 text-emerald-400" />
+                SOLANA
+              </span>
+            </div>
+            <span className="hidden text-[10px] leading-tight text-zinc-500 sm:inline">
               Discover Solana before everyone talks about it.
             </span>
           </div>

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -15,10 +15,50 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
 });
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+export const viewport: Viewport = {
+  themeColor: "#090A0D",
+  colorScheme: "dark",
+};
+
 export const metadata: Metadata = {
-  title: "SIGNAL — Solana Ecosystem Intelligence",
+  metadataBase: new URL(APP_URL),
+  applicationName: "SIGNAL",
+  title: {
+    default: "SIGNAL — Solana Ecosystem Intelligence",
+    template: "%s | SIGNAL — Solana Ecosystem Intelligence",
+  },
   description:
-    "Discover Solana before everyone talks about it. Real-time Solana DEX liquidity heatmap, token intelligence explorer, and onchain analytics powered by CoinGecko & GeckoTerminal.",
+    "Discover Solana before everyone talks about it. Real-time Solana DEX liquidity heatmap, AI-scored opportunities, onchain token intelligence, and verified Telegram alerts powered by CoinGecko API.",
+  keywords: [
+    "Solana",
+    "Solana DEX",
+    "CoinGecko API",
+    "GeckoTerminal",
+    "Solana token scanner",
+    "crypto market intelligence",
+    "Solana liquidity heatmap",
+    "SIGNAL",
+  ],
+  icons: {
+    icon: [{ url: "/logo.svg", type: "image/svg+xml" }],
+    shortcut: ["/logo.svg"],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "SIGNAL",
+    title: "SIGNAL — Solana Ecosystem Intelligence",
+    description:
+      "Discover Solana before everyone talks about it. Real-time Solana DEX liquidity heatmap, AI-scored opportunities, and Telegram alerts powered by CoinGecko API.",
+    url: APP_URL,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SIGNAL — Solana Ecosystem Intelligence",
+    description:
+      "Discover Solana before everyone talks about it. Real-time Solana DEX heatmap, AI analysis, and Telegram alerts powered by CoinGecko API.",
+  },
 };
 
 export default function RootLayout({
