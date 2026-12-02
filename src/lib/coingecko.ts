@@ -496,8 +496,47 @@ export async function fetchSolanaDevWallet(mintAddress: string): Promise<string 
   return null;
 }
 
-export async function fetchSolanaTokenDetail(
+export function buildTokenProfileFromPool(
+  pool: SolanaPoolItem,
   contractAddress: string
+): TokenDetailProfile {
+  return {
+    address: pool.baseTokenAddress || contractAddress,
+    name: pool.baseTokenName || pool.baseTokenSymbol,
+    symbol: pool.baseTokenSymbol.toUpperCase(),
+    image: pool.baseTokenImage ?? null,
+    coingeckoCoinId: null,
+    priceUsd: pool.priceUsd,
+    fdvUsd: pool.fdvUsd,
+    marketCapUsd: pool.marketCapUsd,
+    totalReserveUsd: pool.reserveUsd,
+    volume24hUsd: pool.volume24hUsd,
+    totalSupply: null,
+    circulatingSupply: null,
+    maxSupply: null,
+    decimals: null,
+    description: null,
+    categories: [],
+    marketCapRank: null,
+    athUsd: null,
+    athChangePct: null,
+    atlUsd: null,
+    priceChange24h: pool.priceChange24h,
+    priceChange7d: null,
+    priceChange30d: null,
+    websites: [],
+    twitterHandle: null,
+    telegramHandle: null,
+    discordUrl: null,
+    gtScore: null,
+    holdersCount: null,
+    topPools: [pool],
+  };
+}
+
+export async function fetchSolanaTokenDetail(
+  contractAddress: string,
+  fallbackPoolAddress?: string
 ): Promise<TokenDetailProfile | null> {
   const cfg = getCoinGeckoConfig();
   const clean = encodeURIComponent(contractAddress.trim());
@@ -581,7 +620,20 @@ export async function fetchSolanaTokenDetail(
   ]);
 
   const attrs = tokenRes?.data?.data?.attributes;
-  if (!attrs) return null;
+  if (!attrs) {
+    // Fallback for freshly launched pools not yet indexed on /tokens/{address}
+    if (fallbackPoolAddress) {
+      const pool = await fetchPoolByAddress(fallbackPoolAddress).catch(() => null);
+      if (pool) return buildTokenProfileFromPool(pool, contractAddress);
+    }
+    const searched = await searchSolanaPools(contractAddress).catch(() => []);
+    if (searched.length > 0) {
+      const profile = buildTokenProfileFromPool(searched[0], contractAddress);
+      profile.topPools = searched.slice(0, 10);
+      return profile;
+    }
+    return null;
+  }
 
   const infoAttrs = infoRes?.data?.data?.attributes;
   const coingeckoId = attrs.coingecko_coin_id || null;

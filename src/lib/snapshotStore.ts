@@ -131,3 +131,21 @@ export async function getSharedPoolSnapshot(mode: PoolFeedMode): Promise<PoolSna
 
   return current;
 }
+
+export async function findPoolInSnapshots(
+  tokenAddress: string,
+  poolAddress?: string
+): Promise<SolanaPoolItem | null> {
+  const modes: PoolFeedMode[] = ["trending", "new"];
+  for (const mode of modes) {
+    const snap = memorySnapshots[mode] ?? (await readDiskSnapshot(mode));
+    if (!snap) continue;
+    if (poolAddress) {
+      const byPool = snap.pools.find((p) => p.poolAddress === poolAddress);
+      if (byPool) return byPool;
+    }
+    const byToken = snap.pools.find((p) => p.baseTokenAddress === tokenAddress);
+    if (byToken) return byToken;
+  }
+  return null;
+}

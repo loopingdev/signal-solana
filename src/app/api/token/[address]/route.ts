@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  buildTokenProfileFromPool,
   fetchPoolOhlcv,
   fetchPoolTrades,
   fetchSolanaTokenDetail,
 } from "@/lib/coingecko";
+import { findPoolInSnapshots } from "@/lib/snapshotStore";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(
   request: NextRequest,
@@ -17,7 +21,15 @@ export async function GET(
     tfParam === "minute" || tfParam === "day" ? tfParam : "hour";
 
   try {
-    const token = await fetchSolanaTokenDetail(address);
+    let token = await fetchSolanaTokenDetail(address, poolParam);
+
+    if (!token) {
+      const cachedPool = await findPoolInSnapshots(address, poolParam);
+      if (cachedPool) {
+        token = buildTokenProfileFromPool(cachedPool, address);
+      }
+    }
+
     if (!token) {
       return NextResponse.json(
         { ok: false, error: "Solana token not found on GeckoTerminal / CoinGecko" },

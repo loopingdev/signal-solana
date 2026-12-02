@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  buildTokenProfileFromPool,
   fetchPoolOhlcv,
   fetchPoolTrades,
   fetchSolanaTokenDetail,
 } from "@/lib/coingecko";
 import { analyzeTokenWithOpenRouter } from "@/lib/openrouter";
+import { findPoolInSnapshots } from "@/lib/snapshotStore";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,15 @@ export async function GET(
   const forceRefresh = searchParams.get("refresh") === "1";
 
   try {
-    const token = await fetchSolanaTokenDetail(address);
+    let token = await fetchSolanaTokenDetail(address, poolParam);
+
+    if (!token) {
+      const cachedPool = await findPoolInSnapshots(address, poolParam);
+      if (cachedPool) {
+        token = buildTokenProfileFromPool(cachedPool, address);
+      }
+    }
+
     if (!token) {
       return NextResponse.json(
         { ok: false, error: "Token not found" },
@@ -35,7 +45,6 @@ export async function GET(
       ? await fetchPoolTrades(activePool.poolAddress).catch(() => [])
       : [];
 
-    // Ensure OHLCV stays warmed if needed (non-blocking)
     if (activePool) {
       void fetchPoolOhlcv(activePool.poolAddress, "hour").catch(() => []);
     }
