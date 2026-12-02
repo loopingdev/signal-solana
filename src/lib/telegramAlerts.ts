@@ -8,12 +8,8 @@ import {
 import { formatAge, formatPct, formatUsd } from "./format";
 import { buildTokenPath } from "./slug";
 
-export function resolveTelegramBotToken(config: UserAlertConfig): string {
-  return (
-    config.telegramBotToken?.trim() ||
-    process.env.TELEGRAM_BOT_TOKEN?.trim() ||
-    ""
-  );
+export function resolveTelegramBotToken(): string {
+  return process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
 }
 
 export async function sendTelegramMessage(params: {
@@ -25,7 +21,7 @@ export async function sendTelegramMessage(params: {
   if (!botToken) {
     return {
       ok: false,
-      error: "Missing Telegram Bot Token (set TELEGRAM_BOT_TOKEN in .env or enter a custom bot token).",
+      error: "Official Telegram bot is not configured on the server (missing TELEGRAM_BOT_TOKEN in .env).",
     };
   }
   if (!chatId) {
@@ -183,7 +179,7 @@ export async function runAlertCheckForConfig(params: {
     return { sentCount: 0, matched: [] };
   }
 
-  const botToken = resolveTelegramBotToken(config);
+  const botToken = resolveTelegramBotToken();
   const html = formatOpportunityMessage(matched, feedLabel);
   const sendRes = await sendTelegramMessage({
     botToken,

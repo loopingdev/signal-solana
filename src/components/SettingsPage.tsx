@@ -3,16 +3,19 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import {
   Bell,
   Check,
   Clock,
   Cpu,
+  Lock,
   Play,
   Save,
   Send,
   ShieldCheck,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import type { UserAlertConfig } from "@/lib/alertsStore";
 import { formatUsd, shortAddress } from "@/lib/format";
@@ -21,7 +24,9 @@ import { TelegramIcon } from "./BrandIcons";
 
 export function SettingsPage() {
   const { publicKey, connected } = useWallet();
-  const profileId = connected && publicKey ? publicKey.toBase58() : "default";
+  const { setVisible } = useWalletModal();
+  const walletAddress = connected && publicKey ? publicKey.toBase58() : "";
+  const isLocked = !walletAddress;
 
   const [config, setConfig] = useState<UserAlertConfig | null>(null);
   const [hasServerBotToken, setHasServerBotToken] = useState(false);
@@ -36,7 +41,7 @@ export function SettingsPage() {
     setLoading(true);
     setNotice(null);
 
-    fetch(`/api/alerts?wallet=${encodeURIComponent(profileId)}`)
+    fetch(`/api/alerts?wallet=${encodeURIComponent(walletAddress)}`)
       .then((res) => res.json())
       .then((data) => {
         if (!active) return;
@@ -53,7 +58,7 @@ export function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [profileId]);
+  }, [walletAddress]);
 
   const updateField = <K extends keyof UserAlertConfig>(
     key: K,
@@ -65,7 +70,13 @@ export function SettingsPage() {
   const runAction = async (
     action: "save" | "test" | "scan_now" | "clear_history"
   ) => {
-    if (!config) return;
+    if (!config || isLocked) {
+      setNotice({
+        type: "err",
+        text: "Connect your Solana wallet first to save or test Telegram alert settings.",
+      });
+      return;
+    }
     setNotice(null);
     if (action === "save") setSaving(true);
     if (action === "test") setTesting(true);
@@ -76,7 +87,7 @@ export function SettingsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          wallet: profileId,
+          wallet: walletAddress,
           action,
           config,
         }),
@@ -132,18 +143,21 @@ export function SettingsPage() {
             Receive automated Telegram alerts whenever SIGNAL&apos;s AI scanner evaluates a qualifying Solana opportunity.
           </p>
           <div className="mt-2 font-mono text-[10px] text-zinc-500">
-            Active Profile:{" "}
+            Active Wallet:{" "}
             <span className="text-zinc-300">
-              {profileId === "default"
-                ? "Default Local Profile (Connect wallet to bind per-wallet)"
-                : shortAddress(profileId)}
+              {isLocked ? "Not Connected (Read-Only)" : shortAddress(walletAddress)}
             </span>
           </div>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-md border border-zinc-800 bg-[#0C0E13] px-3.5 py-2">
+        <label
+          className={`inline-flex items-center gap-2.5 rounded-md border border-zinc-800 bg-[#0C0E13] px-3.5 py-2 ${
+            isLocked ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+          }`}
+        >
           <input
             type="checkbox"
+            disabled={isLocked}
             checked={config.enabled}
             onChange={(e) => updateField("enabled", e.target.checked)}
             className="h-4 w-4 accent-emerald-500"
@@ -153,6 +167,25 @@ export function SettingsPage() {
           </span>
         </label>
       </section>
+
+      {isLocked && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>
+              Connect your Solana wallet to configure, save, and receive private Telegram alerts tied to your wallet.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setVisible(true)}
+            className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-white"
+          >
+            <Wallet className="h-3.5 w-3.5" />
+            Connect Wallet
+          </button>
+        </div>
+      )}
 
       {notice && (
         <div
@@ -181,50 +214,29 @@ export function SettingsPage() {
           )}
         </div>
 
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
             <label className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
               Telegram Chat ID (Required)
             </label>
             <input
               type="text"
+              disabled={isLocked}
               value={config.telegramChatId}
               onChange={(e) => updateField("telegramChatId", e.target.value)}
               placeholder="e.g. 123456789 or -1001234567890"
-              className="mt-1.5 w-full rounded border border-zinc-800 bg-[#0C0E13] px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
+              className="mt-1.5 w-full rounded border border-zinc-800 bg-[#0C0E13] px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <p className="mt-1 text-[11px] text-zinc-500">
-              Message <span className="font-mono text-zinc-300">@userinfobot</span> on Telegram to get your Chat ID, and start your bot first.
+              Message <span className="font-mono text-zinc-300">@userinfobot</span> on Telegram to get your Chat ID, and start the official SIGNAL bot first.
             </p>
           </div>
 
-          <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-              Custom Bot Token {hasServerBotToken ? "(Optional Override)" : "(Required if not in .env)"}
-            </label>
-            <input
-              type="password"
-              value={config.telegramBotToken || ""}
-              onChange={(e) => updateField("telegramBotToken", e.target.value)}
-              placeholder={
-                hasServerBotToken
-                  ? "Using server TELEGRAM_BOT_TOKEN"
-                  : "123456:ABC-DEF..."
-              }
-              className="mt-1.5 w-full rounded border border-zinc-800 bg-[#0C0E13] px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
-            />
-            <p className="mt-1 text-[11px] text-zinc-500">
-              Create a bot via <span className="font-mono text-zinc-300">@BotFather</span> or set <code className="font-mono text-zinc-300">TELEGRAM_BOT_TOKEN</code> in <code className="font-mono text-zinc-300">.env</code>.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex justify-end">
           <button
             type="button"
-            disabled={testing || !config.telegramChatId.trim()}
+            disabled={isLocked || testing || !config.telegramChatId.trim()}
             onClick={() => void runAction("test")}
-            className="inline-flex items-center gap-1.5 rounded border border-zinc-700 bg-[#0C0E13] px-3 py-1.5 font-mono text-[11px] font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white disabled:opacity-45"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded border border-zinc-700 bg-[#0C0E13] px-3.5 py-2 font-mono text-[11px] font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:mb-5"
           >
             <Send className="h-3.5 w-3.5 text-sky-400" />
             {testing ? "Sending Test..." : "Send Test Message"}
@@ -415,9 +427,9 @@ export function SettingsPage() {
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-800 pt-4">
           <button
             type="button"
-            disabled={scanning || !config.telegramChatId.trim()}
+            disabled={isLocked || scanning || !config.telegramChatId.trim()}
             onClick={() => void runAction("scan_now")}
-            className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 font-mono text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 font-mono text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Play className="h-3.5 w-3.5" />
             {scanning ? "Scanning..." : "Scan & Notify Now"}
@@ -425,9 +437,9 @@ export function SettingsPage() {
 
           <button
             type="button"
-            disabled={saving}
+            disabled={isLocked || saving}
             onClick={() => void runAction("save")}
-            className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-4 py-2 font-mono text-xs font-semibold text-zinc-950 transition-colors hover:bg-white disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-4 py-2 font-mono text-xs font-semibold text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
           >
             {saving ? (
               <Check className="h-3.5 w-3.5" />

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  createDefaultAlertConfig,
   getUserAlertConfig,
   saveUserAlertConfig,
 } from "@/lib/alertsStore";
@@ -13,15 +14,31 @@ import type { SolanaPoolItem } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
+const SOLANA_PUBKEY_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function isValidSolanaWallet(wallet: string): boolean {
+  return SOLANA_PUBKEY_RE.test(wallet.trim());
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const wallet = searchParams.get("wallet")?.trim() || "default";
+  const wallet = searchParams.get("wallet")?.trim() || "";
+
+  if (!isValidSolanaWallet(wallet)) {
+    return NextResponse.json({
+      ok: true,
+      hasServerBotToken: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+      walletConnected: false,
+      config: createDefaultAlertConfig(""),
+    });
+  }
 
   try {
     const config = await getUserAlertConfig(wallet);
     return NextResponse.json({
       ok: true,
       hasServerBotToken: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+      walletConnected: true,
       config,
     });
   } catch (err) {
@@ -35,27 +52,36 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const wallet = String(body?.wallet || "default").trim() || "default";
+    const wallet = String(body?.wallet || "").trim();
     const action = body?.action || "save";
+
+    if (!isValidSolanaWallet(wallet)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Connect a valid Solana wallet to modify or trigger Telegram alert settings.",
+        },
+        { status: 401 }
+      );
+    }
 
     if (action === "clear_history") {
       const updated = await saveUserAlertConfig(wallet, { history: [] });
       return NextResponse.json({ ok: true, config: updated });
     }
 
-    // Save latest fields first if provided
     const config = body?.config
       ? await saveUserAlertConfig(wallet, body.config)
       : await getUserAlertConfig(wallet);
 
     if (action === "test") {
-      const botToken = resolveTelegramBotToken(config);
+      const botToken = resolveTelegramBotToken();
       const res = await sendTelegramMessage({
         botToken,
         chatId: config.telegramChatId,
         html: [
           `<b>SIGNAL — Telegram Alerts Connected</b>`,
-          `Your Solana AI opportunity scanner is linked.`,
+          `Wallet: <code>${wallet.slice(0, 4)}...${wallet.slice(-4)}</code>`,
           `Min AI Score: <b>${config.minAiScore}/100</b> | Min Liquidity: <b>$${config.minLiquidityUsd.toLocaleString()}</b>`,
           `Frequency: <b>Every ${config.frequencyMinutes}m</b> | Dedup: <b>${config.excludeDuplicates ? `${config.duplicateWindowHours}h` : "Off"}</b>`,
         ].join("\n"),

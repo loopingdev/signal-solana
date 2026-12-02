@@ -11,10 +11,9 @@ export interface AlertLogEntry {
 }
 
 export interface UserAlertConfig {
-  id: string; // walletAddress or "default"
+  id: string; // Solana wallet address
   enabled: boolean;
   telegramChatId: string;
-  telegramBotToken?: string; // Optional user override; falls back to env TELEGRAM_BOT_TOKEN
   sources: "both" | "trending" | "new";
   minAiScore: number;
   minLiquidityUsd: number;
@@ -37,7 +36,6 @@ export function createDefaultAlertConfig(id: string): UserAlertConfig {
     id,
     enabled: false,
     telegramChatId: "",
-    telegramBotToken: "",
     sources: "both",
     minAiScore: 75,
     minLiquidityUsd: 50_000,
