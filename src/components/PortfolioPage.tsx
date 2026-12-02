@@ -336,7 +336,9 @@ export function PortfolioPage() {
                   {formatUsd(portfolio.totalSwapVolumeUsd)}
                 </div>
                 <div className="font-mono text-[10px] tabular text-zinc-400">
-                  {portfolio.swapCount} recent {portfolio.swapCount === 1 ? "swap" : "swaps"}
+                  {portfolio.swapCount}{" "}
+                  {portfolio.swapSource === "coingecko" ? "all-time" : "recent"}{" "}
+                  {portfolio.swapCount === 1 ? "swap" : "swaps"}
                 </div>
               </div>
 

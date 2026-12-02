@@ -39,6 +39,7 @@ export interface WalletPortfolioData {
   highestBalanceDeltaPct: number;
   totalSwapVolumeUsd: number;
   swapCount: number;
+  swapSource: "coingecko" | "onchain";
   change24hUsd: number;
   change24hPct: number;
   solBalance: number;
@@ -56,15 +57,157 @@ const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const SOLANA_DEX_PROGRAMS: Record<string, string> = {
   JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4: "Jupiter",
   JUP4Fb2cqiRUcaTHdrPC8h2gNsA2ETXiPDD33WcGuJB: "Jupiter",
+  JUP2jxvXaqu7NQY1GmNF4m1vodw12LVXYxbFL2uJvfo: "Jupiter",
+  DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M: "Jupiter",
+  jupoNjAxXgZ4rjzxzPMP4oxduvQsQtZzyknqvzYNrNu: "Jupiter",
   "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": "Raydium",
   CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK: "Raydium",
   CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C: "Raydium",
+  routeUGWgWzqBWFcrCfv8tritsqukccJPu3q5GPP3xS: "Raydium",
   whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc: "Orca",
   LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo: "Meteora",
   Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB: "Meteora",
+  cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG: "Meteora",
   pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA: "PumpSwap",
   "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": "Pump.fun",
+  "6m2CDdhRgxpH4WjvdzxAYbGxwdGUz5MziiL5jek2kBma": "OKX DEX",
+  DF1ow4tspfHX9JwWJsAb9epbkA8hmpSEAtxXy1V27QBH: "DFlow",
 };
+
+function formatDexLabel(dexId: string | null | undefined): string | null {
+  if (!dexId) return null;
+  const lower = dexId.toLowerCase();
+  if (lower.includes("jupiter")) return "Jupiter";
+  if (lower.includes("raydium")) return "Raydium";
+  if (lower.includes("orca")) return "Orca";
+  if (lower.includes("meteora")) return "Meteora";
+  if (lower.includes("pumpswap")) return "PumpSwap";
+  if (lower.includes("pump")) return "Pump.fun";
+  return dexId
+    .split(/[-_]/g)
+    .map((p) => (p ? p[0].toUpperCase() + p.slice(1) : ""))
+    .join(" ");
+}
+
+function getCoinGeckoProConfig(): { base: string; apiKey: string } | null {
+  const apiKey = process.env.COINGECKO_API_KEY?.trim() || "";
+  const plan = (process.env.COINGECKO_API_PLAN?.trim().toLowerCase() || "demo") as
+    | "pro"
+    | "demo";
+  if (!apiKey || plan !== "pro") return null;
+  return { base: "https://pro-api.coingecko.com/api/v3", apiKey };
+}
+
+interface CgWalletTradeAttr {
+  pool_dex?: string;
+  block_timestamp?: string;
+  tx_hash?: string;
+  kind?: string;
+  from_token_address?: string;
+  to_token_address?: string;
+  from_token_amount?: string;
+  to_token_amount?: string;
+  price_from_in_usd?: string;
+  price_to_in_usd?: string;
+  volume_in_usd?: string;
+}
+
+interface CgWalletPnlSummary {
+  totalSwapVolumeUsd: number;
+  swapCount: number;
+  highestBuyUsd: number;
+}
+
+async function fetchCoinGeckoWalletTrades(
+  walletAddress: string
+): Promise<CgWalletTradeAttr[] | null> {
+  const cfg = getCoinGeckoProConfig();
+  if (!cfg) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9_000);
+  try {
+    const res = await fetch(
+      `${cfg.base}/onchain/networks/solana/wallets/${encodeURIComponent(
+        walletAddress
+      )}/trades?per_page=100`,
+      {
+        headers: {
+          Accept: "application/json",
+          "x-cg-pro-api-key": cfg.apiKey,
+        },
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: Array<{ attributes?: CgWalletTradeAttr }>;
+    };
+    return (json.data ?? [])
+      .map((d) => d.attributes)
+      .filter((a): a is CgWalletTradeAttr => Boolean(a));
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchCoinGeckoWalletPnl(
+  walletAddress: string
+): Promise<CgWalletPnlSummary | null> {
+  const cfg = getCoinGeckoProConfig();
+  if (!cfg) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9_000);
+  try {
+    const res = await fetch(
+      `${cfg.base}/onchain/wallets/${encodeURIComponent(
+        walletAddress
+      )}/pnl?networks=solana&per_page=300`,
+      {
+        headers: {
+          Accept: "application/json",
+          "x-cg-pro-api-key": cfg.apiKey,
+        },
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: {
+        attributes?: {
+          token_stats?: Array<{
+            total_buy_count?: number;
+            total_sell_count?: number;
+            total_buy_usd?: string;
+            total_sell_usd?: string;
+          }>;
+        };
+      };
+    };
+    const stats = json.data?.attributes?.token_stats ?? [];
+    let totalSwapVolumeUsd = 0;
+    let swapCount = 0;
+    let highestBuyUsd = 0;
+    for (const s of stats) {
+      const buyUsd = Number(s.total_buy_usd || 0);
+      const sellUsd = Number(s.total_sell_usd || 0);
+      if (Number.isFinite(buyUsd)) {
+        totalSwapVolumeUsd += buyUsd;
+        if (buyUsd > highestBuyUsd) highestBuyUsd = buyUsd;
+      }
+      if (Number.isFinite(sellUsd)) {
+        totalSwapVolumeUsd += sellUsd;
+      }
+      swapCount += (s.total_buy_count ?? 0) + (s.total_sell_count ?? 0);
+    }
+    return { totalSwapVolumeUsd, swapCount, highestBuyUsd };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 const portfolioCache = new Map<
   string,
@@ -245,6 +388,14 @@ interface RpcParsedTransaction {
     fee?: number;
     preBalances?: number[];
     postBalances?: number[];
+    logMessages?: string[];
+    loadedAddresses?: {
+      writable?: string[];
+      readonly?: string[];
+    };
+    innerInstructions?: Array<{
+      instructions?: Array<{ programId?: string }>;
+    }>;
     preTokenBalances?: Array<{
       mint: string;
       owner?: string;
@@ -259,8 +410,66 @@ interface RpcParsedTransaction {
   transaction?: {
     message?: {
       accountKeys?: Array<string | { pubkey: string }>;
+      instructions?: Array<{ programId?: string }>;
     };
   };
+}
+
+function detectDexVenue(tx: RpcParsedTransaction | null): string | null {
+  if (!tx) return null;
+  const candidateKeys: string[] = [];
+
+  for (const k of tx.transaction?.message?.accountKeys ?? []) {
+    candidateKeys.push(typeof k === "string" ? k : k.pubkey);
+  }
+  for (const k of tx.meta?.loadedAddresses?.writable ?? []) candidateKeys.push(k);
+  for (const k of tx.meta?.loadedAddresses?.readonly ?? []) candidateKeys.push(k);
+  for (const ix of tx.transaction?.message?.instructions ?? []) {
+    if (ix.programId) candidateKeys.push(ix.programId);
+  }
+  for (const inner of tx.meta?.innerInstructions ?? []) {
+    for (const ix of inner.instructions ?? []) {
+      if (ix.programId) candidateKeys.push(ix.programId);
+    }
+  }
+
+  for (const k of candidateKeys) {
+    if (SOLANA_DEX_PROGRAMS[k]) return SOLANA_DEX_PROGRAMS[k];
+  }
+
+  // Also check program invoke logs for v0 ALT or CPI swaps
+  const logs = tx.meta?.logMessages ?? [];
+  for (const line of logs) {
+    for (const [progId, label] of Object.entries(SOLANA_DEX_PROGRAMS)) {
+      if (line.includes(progId)) return label;
+    }
+  }
+  return null;
+}
+
+async function fetchTransactionsChunked(
+  signatures: string[]
+): Promise<Array<RpcParsedTransaction | null>> {
+  const results: Array<RpcParsedTransaction | null> = new Array(signatures.length).fill(null);
+  const chunkSize = 4;
+  for (let i = 0; i < signatures.length; i += chunkSize) {
+    const slice = signatures.slice(i, i + chunkSize);
+    const batch = await Promise.all(
+      slice.map((sig) =>
+        solanaRpc<RpcParsedTransaction>("getTransaction", [
+          sig,
+          { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+        ])
+      )
+    );
+    for (let j = 0; j < batch.length; j++) {
+      results[i + j] = batch[j];
+    }
+    if (i + chunkSize < signatures.length) {
+      await new Promise((r) => setTimeout(r, 350));
+    }
+  }
+  return results;
 }
 
 export async function fetchSolanaWalletPortfolio(
@@ -272,22 +481,26 @@ export async function fetchSolanaWalletPortfolio(
     return cached.data;
   }
 
-  // 1. Fetch native SOL balance, SPL + Token-2022 accounts, recent signatures, and SOL price in parallel
-  const [balanceRes, splRes, spl2022Res, sigsRes, solPriceRes] = await Promise.all([
-    solanaRpc<{ value: number }>("getBalance", [clean]),
-    solanaRpc<{ value: ParsedTokenAccount[] }>("getTokenAccountsByOwner", [
-      clean,
-      { programId: TOKEN_PROGRAM_ID },
-      { encoding: "jsonParsed" },
-    ]),
-    solanaRpc<{ value: ParsedTokenAccount[] }>("getTokenAccountsByOwner", [
-      clean,
-      { programId: TOKEN_2022_PROGRAM_ID },
-      { encoding: "jsonParsed" },
-    ]),
-    solanaRpc<RpcSignature[]>("getSignaturesForAddress", [clean, { limit: 25 }]),
-    fetchSolPriceFromCoinGecko(),
-  ]);
+  // 1. Fetch native SOL balance, SPL + Token-2022 accounts, recent signatures, SOL price,
+  //    and CoinGecko Onchain Wallet Trades + PnL (when Pro/Analyst key is available) in parallel
+  const [balanceRes, splRes, spl2022Res, sigsRes, solPriceRes, cgTrades, cgPnl] =
+    await Promise.all([
+      solanaRpc<{ value: number }>("getBalance", [clean]),
+      solanaRpc<{ value: ParsedTokenAccount[] }>("getTokenAccountsByOwner", [
+        clean,
+        { programId: TOKEN_PROGRAM_ID },
+        { encoding: "jsonParsed" },
+      ]),
+      solanaRpc<{ value: ParsedTokenAccount[] }>("getTokenAccountsByOwner", [
+        clean,
+        { programId: TOKEN_2022_PROGRAM_ID },
+        { encoding: "jsonParsed" },
+      ]),
+      solanaRpc<RpcSignature[]>("getSignaturesForAddress", [clean, { limit: 25 }]),
+      fetchSolPriceFromCoinGecko(),
+      fetchCoinGeckoWalletTrades(clean),
+      fetchCoinGeckoWalletPnl(clean),
+    ]);
 
   const solBalance = (balanceRes?.value ?? 0) / 1e9;
 
@@ -307,27 +520,14 @@ export async function fetchSolanaWalletPortfolio(
     });
   }
 
-  // 2. Fetch parsed details for up to 20 most recent transactions in 2 gentle batches
+  // 2. Fetch parsed details for up to 16 most recent transactions in gentle chunks of 4
+  //    to avoid public Solana RPC 429 drops
   const recentSigs = (sigsRes ?? []).slice(0, 25);
-  const firstBatch = await Promise.all(
-    recentSigs.slice(0, 10).map((s) =>
-      solanaRpc<RpcParsedTransaction>("getTransaction", [
-        s.signature,
-        { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
-      ])
-    )
+  const detailedTxs = await fetchTransactionsChunked(
+    recentSigs.slice(0, 16).map((s) => s.signature)
   );
-  const secondBatch = await Promise.all(
-    recentSigs.slice(10, 20).map((s) =>
-      solanaRpc<RpcParsedTransaction>("getTransaction", [
-        s.signature,
-        { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
-      ])
-    )
-  );
-  const detailedTxs = [...firstBatch, ...secondBatch];
 
-  // Collect all mints (from holdings + recent transactions) for batched CoinGecko/GeckoTerminal lookup
+  // Collect all mints (from holdings + recent RPC txs + CoinGecko trades) for batched metadata lookup
   const allMints = new Set<string>([SOL_MINT, ...tokenBalances.keys()]);
   for (const tx of detailedTxs) {
     for (const tb of [
@@ -338,6 +538,10 @@ export async function fetchSolanaWalletPortfolio(
         allMints.add(tb.mint);
       }
     }
+  }
+  for (const t of cgTrades ?? []) {
+    if (t.from_token_address) allMints.add(t.from_token_address);
+    if (t.to_token_address) allMints.add(t.to_token_address);
   }
 
   const metaMap = await fetchMultiTokenMetadata(Array.from(allMints));
@@ -402,25 +606,19 @@ export async function fetchSolanaWalletPortfolio(
   const change24hPct =
     prevTotal > 0 ? Number(((change24hUsd / prevTotal) * 100).toFixed(2)) : 0;
 
-  // 4. Parse Transaction History
-  const transactions: WalletTransactionItem[] = recentSigs.map((sigInfo, idx) => {
+  // 4. Parse Transaction History (Solana RPC + CoinGecko Onchain Wallet Trades)
+  const rpcTransactions: WalletTransactionItem[] = recentSigs.map((sigInfo, idx) => {
     const tx = idx < detailedTxs.length ? detailedTxs[idx] : null;
     const status: "success" | "failed" =
       sigInfo.err || tx?.meta?.err ? "failed" : "success";
     const feeSol = (tx?.meta?.fee ?? 0) / 1e9;
 
     let solDelta = 0;
-    let dexVenue: string | null = null;
+    const dexVenue = detectDexVenue(tx);
     if (tx?.transaction?.message?.accountKeys && tx.meta?.preBalances && tx.meta?.postBalances) {
       const keys = tx.transaction.message.accountKeys.map((k) =>
         typeof k === "string" ? k : k.pubkey
       );
-      for (const k of keys) {
-        if (SOLANA_DEX_PROGRAMS[k]) {
-          dexVenue = SOLANA_DEX_PROGRAMS[k];
-          break;
-        }
-      }
       const walletIdx = keys.indexOf(clean);
       if (walletIdx >= 0) {
         const pre = tx.meta.preBalances[walletIdx] ?? 0;
@@ -484,11 +682,101 @@ export async function fetchSolanaWalletPortfolio(
     };
   });
 
-  // 5. Compute Total Swap Volume (USD) & Reconstruct Estimated Peak Portfolio Value
-  let totalSwapVolumeUsd = 0;
-  let swapCount = 0;
+  // Merge indexed CoinGecko Onchain DEX trades into the transaction list
+  const txBySig = new Map<string, WalletTransactionItem>();
+  for (const t of rpcTransactions) {
+    txBySig.set(t.signature, t);
+  }
 
-  // Walk backwards from current holdings through parsed transactions to estimate peak value
+  let cgTradesVolumeUsd = 0;
+  let cgTradesCount = 0;
+
+  for (const trade of cgTrades ?? []) {
+    const sig = trade.tx_hash;
+    if (!sig) continue;
+    const volUsd = Number(trade.volume_in_usd || 0);
+    if (Number.isFinite(volUsd) && volUsd > 0) {
+      cgTradesVolumeUsd += volUsd;
+    }
+    cgTradesCount += 1;
+
+    const fromMint = trade.from_token_address || "";
+    const toMint = trade.to_token_address || "";
+    const fromAmt = Number(trade.from_token_amount || 0);
+    const toAmt = Number(trade.to_token_amount || 0);
+    const fromPrice = Number(trade.price_from_in_usd || 0);
+    const toPrice = Number(trade.price_to_in_usd || 0);
+    const dexLabel = formatDexLabel(trade.pool_dex) || "DEX";
+    const ts = trade.block_timestamp
+      ? Math.floor(Date.parse(trade.block_timestamp) / 1000)
+      : null;
+
+    const existing = txBySig.get(sig);
+    if (existing) {
+      existing.action = "Swap";
+      existing.dexVenue = existing.dexVenue || dexLabel;
+      if (existing.tokenDeltas.length === 0) {
+        if (fromMint && fromAmt > 0) {
+          const m = metaMap.get(fromMint);
+          existing.tokenDeltas.push({
+            mint: fromMint,
+            symbol: m?.symbol || `${fromMint.slice(0, 4)}…`,
+            delta: -fromAmt,
+            usdValue: fromPrice > 0 ? fromAmt * fromPrice : volUsd || null,
+          });
+        }
+        if (toMint && toAmt > 0) {
+          const m = metaMap.get(toMint);
+          existing.tokenDeltas.push({
+            mint: toMint,
+            symbol: m?.symbol || `${toMint.slice(0, 4)}…`,
+            delta: toAmt,
+            usdValue: toPrice > 0 ? toAmt * toPrice : volUsd || null,
+          });
+        }
+      }
+    } else {
+      const deltas: WalletTxTokenDelta[] = [];
+      if (fromMint && fromAmt > 0) {
+        const m = metaMap.get(fromMint);
+        deltas.push({
+          mint: fromMint,
+          symbol: m?.symbol || `${fromMint.slice(0, 4)}…`,
+          delta: -fromAmt,
+          usdValue: fromPrice > 0 ? fromAmt * fromPrice : volUsd || null,
+        });
+      }
+      if (toMint && toAmt > 0) {
+        const m = metaMap.get(toMint);
+        deltas.push({
+          mint: toMint,
+          symbol: m?.symbol || `${toMint.slice(0, 4)}…`,
+          delta: toAmt,
+          usdValue: toPrice > 0 ? toAmt * toPrice : volUsd || null,
+        });
+      }
+      txBySig.set(sig, {
+        signature: sig,
+        blockTime: ts && Number.isFinite(ts) ? ts : null,
+        status: "success",
+        action: "Swap",
+        dexVenue: dexLabel,
+        feeSol: 0,
+        solDelta: 0,
+        tokenDeltas: deltas,
+      });
+    }
+  }
+
+  const transactions = Array.from(txBySig.values()).sort(
+    (a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0)
+  );
+
+  // 5. Compute Total Swap Volume (USD) & Highest Balance of the Wallet
+  let onchainSwapVolumeUsd = 0;
+  let onchainSwapCount = 0;
+
+  // Walk backwards from current holdings through recent RPC transactions to reconstruct highest balance
   let runningSol = solBalance;
   const runningTokens = new Map<string, number>();
   for (const [mint, info] of tokenBalances.entries()) {
@@ -497,9 +785,9 @@ export async function fetchSolanaWalletPortfolio(
 
   let highestBalanceUsd = totalValueUsd;
 
-  for (const tx of transactions) {
+  for (const tx of rpcTransactions) {
     if (tx.status === "success" && tx.action === "Swap") {
-      swapCount += 1;
+      onchainSwapCount += 1;
       const solLegUsd = Math.abs(tx.solDelta) * solPriceUsd;
       const inTokensUsd = tx.tokenDeltas
         .filter((d) => d.delta > 0 && d.usdValue)
@@ -507,11 +795,9 @@ export async function fetchSolanaWalletPortfolio(
       const outTokensUsd = tx.tokenDeltas
         .filter((d) => d.delta < 0 && d.usdValue)
         .reduce((acc, d) => acc + (d.usdValue ?? 0), 0);
-      // Use the larger single side so we don't double-count both legs of a swap
-      totalSwapVolumeUsd += Math.max(solLegUsd, inTokensUsd, outTokensUsd);
+      onchainSwapVolumeUsd += Math.max(solLegUsd, inTokensUsd, outTokensUsd);
     }
 
-    // Undo this transaction's deltas to reconstruct the pre-tx wallet balance
     if (tx.status === "success") {
       runningSol = Math.max(0, runningSol - tx.solDelta);
       for (const td of tx.tokenDeltas) {
@@ -531,6 +817,24 @@ export async function fetchSolanaWalletPortfolio(
     }
   }
 
+  // Prefer CoinGecko Onchain Wallet PnL / Trades (all-time indexed DEX volume) when available
+  let totalSwapVolumeUsd = onchainSwapVolumeUsd;
+  let swapCount = onchainSwapCount;
+  let swapSource: "coingecko" | "onchain" = "onchain";
+
+  if (cgPnl && (cgPnl.totalSwapVolumeUsd > 0 || cgPnl.swapCount > 0)) {
+    totalSwapVolumeUsd = cgPnl.totalSwapVolumeUsd;
+    swapCount = cgPnl.swapCount;
+    swapSource = "coingecko";
+    if (cgPnl.highestBuyUsd > highestBalanceUsd) {
+      highestBalanceUsd = cgPnl.highestBuyUsd;
+    }
+  } else if (cgTrades && cgTradesCount > 0) {
+    totalSwapVolumeUsd = cgTradesVolumeUsd;
+    swapCount = cgTradesCount;
+    swapSource = "coingecko";
+  }
+
   const highestBalanceDeltaPct =
     highestBalanceUsd > 0
       ? Number(
@@ -545,6 +849,7 @@ export async function fetchSolanaWalletPortfolio(
     highestBalanceDeltaPct,
     totalSwapVolumeUsd,
     swapCount,
+    swapSource,
     change24hUsd,
     change24hPct,
     solBalance,
