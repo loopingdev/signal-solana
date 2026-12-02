@@ -185,6 +185,7 @@ export async function POST(request: NextRequest) {
           `<b>Status:</b>  Alerts Enabled`,
           ``,
           `<i>You will only receive Solana opportunities that match your personal filters in SIGNAL Settings.</i>`,
+          `<i>Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></i>`,
         ].join("\n"),
       }).catch(() => {});
 
@@ -236,6 +237,7 @@ export async function POST(request: NextRequest) {
           `• Duplicate Filter: <code>${config.excludeDuplicates ? `Skip repeats for ${config.duplicateWindowHours}h` : "Off"}</code>`,
           ``,
           `<i>You can adjust these filters anytime on the SIGNAL Settings page.</i>`,
+          `<i>Powered by <a href="https://www.coingecko.com/en/api">CoinGecko API</a></i>`,
         ].join("\n"),
       });
 
