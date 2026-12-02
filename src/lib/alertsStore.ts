@@ -14,6 +14,11 @@ export interface UserAlertConfig {
   id: string; // Solana wallet address
   enabled: boolean;
   telegramChatId: string;
+  telegramUsername: string;
+  telegramVerified: boolean;
+  pendingVerificationCode?: string | null;
+  pendingVerificationUsername?: string | null;
+  pendingVerificationExpiresAt?: string | null;
   sources: "both" | "trending" | "new";
   minAiScore: number;
   minLiquidityUsd: number;
@@ -36,6 +41,11 @@ export function createDefaultAlertConfig(id: string): UserAlertConfig {
     id,
     enabled: false,
     telegramChatId: "",
+    telegramUsername: "",
+    telegramVerified: false,
+    pendingVerificationCode: null,
+    pendingVerificationUsername: null,
+    pendingVerificationExpiresAt: null,
     sources: "both",
     minAiScore: 75,
     minLiquidityUsd: 50_000,

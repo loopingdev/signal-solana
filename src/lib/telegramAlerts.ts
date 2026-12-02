@@ -8,8 +8,108 @@ import {
 import { formatAge, formatPct, formatUsd } from "./format";
 import { buildTokenPath } from "./slug";
 
+let cachedBotUsername: string | null = null;
+
 export function resolveTelegramBotToken(): string {
   return process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
+}
+
+export async function getTelegramBotUsername(): Promise<string | null> {
+  if (cachedBotUsername) return cachedBotUsername;
+  const botToken = resolveTelegramBotToken();
+  if (!botToken) return null;
+
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getMe`
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      ok?: boolean;
+      result?: { username?: string };
+    };
+    if (json.ok && json.result?.username) {
+      cachedBotUsername = json.result.username;
+      return cachedBotUsername;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function verifyTelegramUsernameFromUpdates(params: {
+  expectedUsername: string;
+  code: string;
+}): Promise<{ ok: boolean; chatId?: string; matchedUsername?: string; error?: string }> {
+  const botToken = resolveTelegramBotToken();
+  if (!botToken) {
+    return {
+      ok: false,
+      error: "Official Telegram bot is not configured on the server (missing TELEGRAM_BOT_TOKEN in .env).",
+    };
+  }
+
+  const targetUser = params.expectedUsername.replace(/^@/, "").trim().toLowerCase();
+  const targetCode = params.code.trim().toUpperCase();
+
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getUpdates?limit=100`
+    );
+    const json = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      description?: string;
+      result?: Array<{
+        message?: {
+          text?: string;
+          chat?: { id?: number | string };
+          from?: { username?: string };
+        };
+      }>;
+    };
+
+    if (!res.ok || !json.ok) {
+      return {
+        ok: false,
+        error: json.description || `Telegram getUpdates failed (HTTP ${res.status})`,
+      };
+    }
+
+    const updates = json.result ?? [];
+    // Search newest first for a message containing the exact secret verification code
+    for (let i = updates.length - 1; i >= 0; i--) {
+      const msg = updates[i]?.message;
+      const text = (msg?.text || "").toUpperCase();
+      const fromUser = (msg?.from?.username || "").trim().toLowerCase();
+      const chatId = msg?.chat?.id != null ? String(msg.chat.id) : "";
+
+      if (!chatId || !text.includes(targetCode)) continue;
+
+      if (fromUser !== targetUser) {
+        return {
+          ok: false,
+          error: `Verification code was sent by @${fromUser || "unknown"}, which does not match @${targetUser}. Please send the code from your own @${targetUser} account.`,
+        };
+      }
+
+      return {
+        ok: true,
+        chatId,
+        matchedUsername: msg?.from?.username || targetUser,
+      };
+    }
+
+    return {
+      ok: false,
+      error: `Verification message not found yet. Open the official bot in Telegram and send "/start ${targetCode}" from @${targetUser}, then click Confirm Verification.`,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to verify with Telegram API",
+    };
+  }
 }
 
 export async function sendTelegramMessage(params: {

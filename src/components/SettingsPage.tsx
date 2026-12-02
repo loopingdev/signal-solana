@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import {
+  ArrowUpRight,
+  BadgeCheck,
   Bell,
   Check,
   Clock,
@@ -30,6 +32,10 @@ export function SettingsPage() {
 
   const [config, setConfig] = useState<UserAlertConfig | null>(null);
   const [hasServerBotToken, setHasServerBotToken] = useState(false);
+  const [botUsername, setBotUsername] = useState<string | null>(null);
+  const [usernameInput, setUsernameInput] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -47,7 +53,9 @@ export function SettingsPage() {
         if (!active) return;
         if (data.ok && data.config) {
           setConfig(data.config);
+          setUsernameInput(data.config.telegramUsername || "");
           setHasServerBotToken(Boolean(data.hasServerBotToken));
+          setBotUsername(data.botUsername || null);
         }
       })
       .catch(() => {})
@@ -68,7 +76,7 @@ export function SettingsPage() {
   };
 
   const runAction = async (
-    action: "save" | "test" | "scan_now" | "clear_history"
+    action: "save" | "test" | "scan_now" | "clear_history" | "start_verify" | "confirm_verify"
   ) => {
     if (!config || isLocked) {
       setNotice({
@@ -81,6 +89,8 @@ export function SettingsPage() {
     if (action === "save") setSaving(true);
     if (action === "test") setTesting(true);
     if (action === "scan_now") setScanning(true);
+    if (action === "start_verify") setVerifying(true);
+    if (action === "confirm_verify") setConfirming(true);
 
     try {
       const res = await fetch("/api/alerts", {
@@ -89,6 +99,7 @@ export function SettingsPage() {
         body: JSON.stringify({
           wallet: walletAddress,
           action,
+          username: usernameInput,
           config,
         }),
       });
@@ -97,6 +108,7 @@ export function SettingsPage() {
         setNotice({ type: "err", text: data.error || "Action failed." });
       } else {
         if (data.config) setConfig(data.config);
+        if (data.botUsername) setBotUsername(data.botUsername);
         setNotice({
           type: "ok",
           text:
@@ -115,6 +127,8 @@ export function SettingsPage() {
       setSaving(false);
       setTesting(false);
       setScanning(false);
+      setVerifying(false);
+      setConfirming(false);
     }
   };
 
@@ -214,33 +228,118 @@ export function SettingsPage() {
           )}
         </div>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
-              Telegram Chat ID (Required)
-            </label>
-            <input
-              type="text"
-              disabled={isLocked}
-              value={config.telegramChatId}
-              onChange={(e) => updateField("telegramChatId", e.target.value)}
-              placeholder="e.g. 123456789 or -1001234567890"
-              className="mt-1.5 w-full rounded border border-zinc-800 bg-[#0C0E13] px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            <p className="mt-1 text-[11px] text-zinc-500">
-              Message <span className="font-mono text-zinc-300">@userinfobot</span> on Telegram to get your Chat ID, and start the official SIGNAL bot first.
-            </p>
+        <div className="mt-4 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="block font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+                Your Telegram Username
+              </label>
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-xs text-zinc-500">
+                  @
+                </span>
+                <input
+                  type="text"
+                  disabled={isLocked}
+                  value={usernameInput.replace(/^@/, "")}
+                  onChange={(e) => setUsernameInput(e.target.value.replace(/^@/, ""))}
+                  placeholder="your_telegram_username"
+                  className="w-full rounded border border-zinc-800 bg-[#0C0E13] py-2 pr-3 pl-7 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-zinc-500">
+                We verify ownership via a one-time code sent from your Telegram account and auto-fetch your Chat ID.
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2 sm:mb-5">
+              <button
+                type="button"
+                disabled={isLocked || verifying || usernameInput.trim().length < 5}
+                onClick={() => void runAction("start_verify")}
+                className="inline-flex items-center gap-1.5 rounded bg-zinc-100 px-3.5 py-2 font-mono text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {verifying ? "Generating..." : config.telegramVerified ? "Re-verify" : "Verify Username"}
+              </button>
+
+              {config.telegramVerified && config.telegramChatId && (
+                <button
+                  type="button"
+                  disabled={isLocked || testing}
+                  onClick={() => void runAction("test")}
+                  className="inline-flex items-center gap-1.5 rounded border border-zinc-700 bg-[#0C0E13] px-3 py-2 font-mono text-[11px] font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Send className="h-3.5 w-3.5 text-sky-400" />
+                  {testing ? "Sending..." : "Test Alert"}
+                </button>
+              )}
+            </div>
           </div>
 
-          <button
-            type="button"
-            disabled={isLocked || testing || !config.telegramChatId.trim()}
-            onClick={() => void runAction("test")}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded border border-zinc-700 bg-[#0C0E13] px-3.5 py-2 font-mono text-[11px] font-medium text-zinc-200 transition-colors hover:border-zinc-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-45 sm:mb-5"
-          >
-            <Send className="h-3.5 w-3.5 text-sky-400" />
-            {testing ? "Sending Test..." : "Send Test Message"}
-          </button>
+          {/* Verified Status Pill */}
+          {config.telegramVerified && config.telegramChatId && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 font-mono text-xs text-emerald-300">
+              <div className="flex items-center gap-2">
+                <BadgeCheck className="h-4 w-4 text-emerald-400" />
+                <span>
+                  Verified as <strong>@{config.telegramUsername}</strong>
+                </span>
+              </div>
+              <span className="text-[11px] text-emerald-400/80">
+                Auto-Linked Chat ID: {config.telegramChatId}
+              </span>
+            </div>
+          )}
+
+          {/* Pending Ownership Verification Step */}
+          {!config.telegramVerified && config.pendingVerificationCode && (
+            <div className="rounded border border-sky-500/35 bg-sky-500/10 p-4 text-xs">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+                Complete Ownership Verification for @{config.pendingVerificationUsername}
+              </div>
+              <ol className="mt-2 list-decimal space-y-1 pl-4 text-zinc-300">
+                <li>
+                  Click the button below to open{" "}
+                  <span className="font-mono text-white">
+                    @{botUsername || "the official SIGNAL bot"}
+                  </span>{" "}
+                  and tap <strong>Start</strong> (or send{" "}
+                  <code className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-emerald-300">
+                    /start {config.pendingVerificationCode}
+                  </code>
+                  ).
+                </li>
+                <li>
+                  Return here and click <strong>Confirm Verification</strong> to auto-fetch your Chat ID.
+                </li>
+              </ol>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {botUsername && (
+                  <a
+                    href={`https://t.me/${botUsername}?start=${config.pendingVerificationCode}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded bg-sky-500 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-sky-400"
+                  >
+                    <TelegramIcon className="h-3.5 w-3.5" />
+                    Open @{botUsername} in Telegram
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  disabled={confirming}
+                  onClick={() => void runAction("confirm_verify")}
+                  className="inline-flex items-center gap-1.5 rounded border border-emerald-500/50 bg-emerald-500/15 px-3.5 py-1.5 font-mono text-[11px] font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {confirming ? "Checking Telegram..." : "Confirm Verification"}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -427,7 +526,7 @@ export function SettingsPage() {
         <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5 border-t border-zinc-800 pt-4">
           <button
             type="button"
-            disabled={isLocked || scanning || !config.telegramChatId.trim()}
+            disabled={isLocked || scanning || !config.telegramVerified}
             onClick={() => void runAction("scan_now")}
             className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 font-mono text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-45"
           >
