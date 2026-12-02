@@ -112,12 +112,18 @@ export async function verifyTelegramUsernameFromUpdates(params: {
   }
 }
 
+export interface TelegramInlineButton {
+  text: string;
+  url: string;
+}
+
 export async function sendTelegramMessage(params: {
   botToken: string;
   chatId: string;
   html: string;
+  inlineButtons?: TelegramInlineButton[][];
 }): Promise<{ ok: boolean; error?: string }> {
-  const { botToken, chatId, html } = params;
+  const { botToken, chatId, html, inlineButtons } = params;
   if (!botToken) {
     return {
       ok: false,
@@ -129,17 +135,23 @@ export async function sendTelegramMessage(params: {
   }
 
   try {
+    const payload: Record<string, unknown> = {
+      chat_id: chatId.trim(),
+      text: html,
+      parse_mode: "HTML",
+      disable_web_page_preview: true,
+    };
+
+    if (inlineButtons && inlineButtons.length > 0) {
+      payload.reply_markup = { inline_keyboard: inlineButtons };
+    }
+
     const res = await fetch(
       `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId.trim(),
-          text: html,
-          parse_mode: "HTML",
-          disable_web_page_preview: true,
-        }),
+        body: JSON.stringify(payload),
       }
     );
 
@@ -171,45 +183,108 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function describeLiquidityPlain(health: SolanaPoolItem["liquidityHealth"]): string {
+  switch (health) {
+    case "Healthy":
+      return "Healthy (deeper pool, lower slippage)";
+    case "Growing":
+      return "Growing (active inflows)";
+    case "High Risk":
+      return "High Risk (small/new pool, expect sharp swings)";
+    default:
+      return "Thin (moderate slippage risk)";
+  }
+}
+
+function describeBuyFlowPlain(buyRatioPct: number): string {
+  if (buyRatioPct >= 60) return `${buyRatioPct}% Buys — Strong buyer demand`;
+  if (buyRatioPct >= 52) return `${buyRatioPct}% Buys — Slightly more buyers`;
+  if (buyRatioPct <= 40) return `${buyRatioPct}% Buys — Heavy selling pressure`;
+  return `${buyRatioPct}% Buys — Balanced buying & selling`;
+}
+
 function formatOpportunityMessage(
   pools: SolanaPoolItem[],
   feedLabel: string
-): string {
+): { html: string; inlineButtons: TelegramInlineButton[][] } {
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(
     /\/$/,
     ""
   );
+  const canUseWebButtons = appUrl.startsWith("https://");
 
   const lines: string[] = [
-    `<b>SIGNAL — Solana AI Opportunity Alert</b>`,
-    `<i>Feed: ${escapeHtml(feedLabel)}</i>`,
-    ``,
+    `<b>SIGNAL  |  Solana Market Alert</b>`,
+    `<i>${escapeHtml(feedLabel)}  •  ${pools.length} ${pools.length === 1 ? "Opportunity" : "Opportunities"} Found</i>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
   ];
 
-  for (const p of pools) {
+  const inlineButtons: TelegramInlineButton[][] = [];
+
+  pools.forEach((p, idx) => {
     const score = p.aiScore ?? p.signalScore;
     const tokenUrl = `${appUrl}${buildTokenPath(
       p.baseTokenName || p.baseTokenSymbol,
       p.baseTokenAddress
     )}?pool=${encodeURIComponent(p.poolAddress)}`;
     const gtUrl = `https://www.geckoterminal.com/solana/pools/${p.poolAddress}`;
+    const solscanUrl = `https://solscan.io/token/${p.baseTokenAddress}`;
+
+    const scoreLabel =
+      score >= 85
+        ? "High Conviction"
+        : score >= 70
+        ? "Strong Activity"
+        : "Watchlist";
 
     lines.push(
-      `<b>${escapeHtml(p.baseTokenSymbol)}/${escapeHtml(p.quoteTokenSymbol)}</b> (${escapeHtml(p.dexName)} • ${formatAge(p.ageHours)})`,
-      `Score: <b>${score}/100</b>${p.aiVerdict ? ` (${escapeHtml(p.aiVerdict)})` : ""} | 24h: <b>${formatPct(p.priceChange24h)}</b>`,
-      `Price: ${formatUsd(p.priceUsd)} | Liq: ${formatUsd(p.reserveUsd)} (${escapeHtml(p.liquidityHealth)})`,
-      `24h Vol: ${formatUsd(p.volume24hUsd)} (${p.volToLiqRatio}x) | Buy Flow: ${p.buyRatioPct}%`
+      ``,
+      `<b>${idx + 1}. ${escapeHtml(p.baseTokenName)} (${escapeHtml(p.baseTokenSymbol)}/${escapeHtml(p.quoteTokenSymbol)})</b>`,
+      `DEX: <code>${escapeHtml(p.dexName)}</code>  •  Pool Age: <code>${formatAge(p.ageHours)}</code>`,
+      ``,
+      `<b>AI Rating:</b>  <code>${score}/100</code> — ${escapeHtml(p.aiVerdict || scoreLabel)}`,
+      `<b>Price:</b>  <code>${formatUsd(p.priceUsd)}</code>  (${formatPct(p.priceChange24h)} in 24h)`,
+      `<b>24h Trading Volume:</b>  <code>${formatUsd(p.volume24hUsd)}</code>`,
+      `<b>Pool Liquidity:</b>  <code>${formatUsd(p.reserveUsd)}</code> — ${describeLiquidityPlain(p.liquidityHealth)}`,
+      `<b>Trader Activity:</b>  ${describeBuyFlowPlain(p.buyRatioPct)}`
     );
+
     if (p.aiReason) {
-      lines.push(`AI Note: <i>${escapeHtml(p.aiReason)}</i>`);
+      lines.push(`<b>Why It Stood Out:</b>  <i>${escapeHtml(p.aiReason)}</i>`);
     }
-    lines.push(
-      `<a href="${tokenUrl}">Open in SIGNAL</a> | <a href="${gtUrl}">GeckoTerminal</a>`,
-      ``
-    );
-  }
 
-  return lines.join("\n").trim();
+    lines.push(`<b>Contract:</b>  <code>${escapeHtml(p.baseTokenAddress)}</code>`);
+
+    if (!canUseWebButtons) {
+      lines.push(
+        `<a href="${tokenUrl}">View Full Chart in SIGNAL</a>  •  <a href="${gtUrl}">GeckoTerminal</a>  •  <a href="${solscanUrl}">Solscan</a>`
+      );
+    }
+
+    if (idx < pools.length - 1) {
+      lines.push(`────────────────────`);
+    }
+
+    // Telegram inline URL buttons require https:// (skip localhost SIGNAL button when local, always include GT + Solscan)
+    const row: TelegramInlineButton[] = [];
+    if (canUseWebButtons) {
+      row.push({ text: `Inspect ${p.baseTokenSymbol}`, url: tokenUrl });
+    }
+    row.push({ text: `${p.baseTokenSymbol} Chart`, url: gtUrl });
+    row.push({ text: `Solscan`, url: solscanUrl });
+    inlineButtons.push(row);
+  });
+
+  lines.push(
+    ``,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `<i>Data: CoinGecko &amp; GeckoTerminal. Informational only — not financial advice.</i>`
+  );
+
+  return {
+    html: lines.join("\n"),
+    inlineButtons,
+  };
 }
 
 export function filterQualifyingPools(
@@ -280,11 +355,12 @@ export async function runAlertCheckForConfig(params: {
   }
 
   const botToken = resolveTelegramBotToken();
-  const html = formatOpportunityMessage(matched, feedLabel);
+  const { html, inlineButtons } = formatOpportunityMessage(matched, feedLabel);
   const sendRes = await sendTelegramMessage({
     botToken,
     chatId: config.telegramChatId,
     html,
+    inlineButtons,
   });
 
   if (!sendRes.ok) {
