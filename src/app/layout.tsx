@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SolanaWalletProvider } from "@/components/SolanaWalletProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -27,8 +28,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
       <body className="flex min-h-screen flex-col bg-[#090A0D] text-zinc-100 antialiased selection:bg-emerald-500/25 selection:text-emerald-100">
-        <SiteHeader />
-        {children}
+        <SolanaWalletProvider>
+          <SiteHeader />
+          {children}
+        </SolanaWalletProvider>
       </body>
     </html>
   );

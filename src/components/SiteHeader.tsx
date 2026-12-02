@@ -9,6 +9,7 @@ import { formatPct, formatUsd, shortAddress } from "@/lib/format";
 import { buildTokenPath } from "@/lib/slug";
 import { SignalMark, SolanaIcon } from "./BrandIcons";
 import { TrendingTicker } from "./TrendingTicker";
+import { WalletButton } from "./WalletButton";
 
 export function SiteHeader() {
   const router = useRouter();
@@ -123,8 +124,9 @@ export function SiteHeader() {
           </div>
         </Link>
 
-        {/* Global Search Bar + Live Suggestions Dropdown */}
-        <div ref={searchBoxRef} className="relative w-full max-w-xs sm:w-96">
+        {/* Right Side: Global Search Bar + Solana Wallet Connect */}
+        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+        <div ref={searchBoxRef} className="relative flex-1 sm:w-80 sm:flex-none">
           <form onSubmit={handleSearchSubmit} className="relative flex items-center">
             <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-500" />
             <input
@@ -250,6 +252,8 @@ export function SiteHeader() {
               </button>
             </div>
           )}
+        </div>
+        <WalletButton />
         </div>
       </div>
       <TrendingTicker />
