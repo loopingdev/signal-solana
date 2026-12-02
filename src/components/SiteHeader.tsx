@@ -127,15 +127,8 @@ export function SiteHeader() {
             </div>
           </Link>
 
-          {/* Mobile-only right controls so search gets full width below */}
+          {/* Mobile-only right wallet button (navigation lives in bottom bar) */}
           <div className="flex items-center gap-1.5 sm:hidden">
-            <Link
-              href="/settings"
-              title="Telegram Alert Settings"
-              className="inline-flex shrink-0 items-center justify-center rounded border border-zinc-800 bg-[#111318] p-1.5 text-zinc-300 transition-colors hover:border-zinc-600 hover:text-white"
-            >
-              <Settings className="h-4 w-4" />
-            </Link>
             <WalletButton />
           </div>
         </div>

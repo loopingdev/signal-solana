@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { SolanaWalletProvider } from "@/components/SolanaWalletProvider";
 import "./globals.css";
 
@@ -75,11 +76,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="flex min-h-screen flex-col bg-[#090A0D] text-zinc-100 antialiased selection:bg-emerald-500/25 selection:text-emerald-100">
+      <body className="flex min-h-screen flex-col bg-[#090A0D] pb-14 text-zinc-100 antialiased selection:bg-emerald-500/25 selection:text-emerald-100 md:pb-0">
         <SolanaWalletProvider>
           <SiteHeader />
           <div className="flex flex-1 flex-col">{children}</div>
           <SiteFooter />
+          <MobileBottomNav />
         </SolanaWalletProvider>
       </body>
     </html>
