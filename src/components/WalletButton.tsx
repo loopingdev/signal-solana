@@ -29,10 +29,13 @@ export function WalletButton() {
         type="button"
         onClick={() => setVisible(true)}
         disabled={connecting}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded bg-zinc-100 px-3 py-1.5 font-mono text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-white disabled:opacity-60"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded bg-zinc-100 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-white disabled:opacity-60 sm:px-3"
       >
         <Wallet className="h-3.5 w-3.5" />
-        <span>{connecting ? "Connecting..." : "Connect Wallet"}</span>
+        <span className="sm:hidden">{connecting ? "..." : "Connect"}</span>
+        <span className="hidden sm:inline">
+          {connecting ? "Connecting..." : "Connect Wallet"}
+        </span>
       </button>
     );
   }

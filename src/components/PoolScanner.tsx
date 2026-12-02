@@ -233,34 +233,16 @@ export function PoolScanner({
           No Solana pools matched your query. Try another symbol such as JUP, BONK, WIF, or RAY.
         </div>
       ) : displayMode === "heatmap" ? (
-        <div className="relative flex-1 min-h-0 w-full overflow-hidden rounded bg-[#090A0D]">
-          {treemapRects.map(({ data: pool, x, y, width, height }) => {
-            const area = width * height;
-            const density =
-              area >= 400 && height >= 25
-                ? "full"
-                : area >= 180 && height >= 16
-                ? "medium"
-                : area >= 100 && height >= 11
-                ? "compact"
-                : "micro";
-
-            return (
-              <div
-                key={pool.id}
-                className="absolute p-[2px]"
-                style={{
-                  left: `${x}%`,
-                  top: `${y}%`,
-                  width: `${width}%`,
-                  height: `${height}%`,
-                }}
-              >
+        <>
+          {/* Mobile Touch-Friendly 2-Column Heatmap Grid */}
+          <div className="grid grid-cols-2 gap-1.5 rounded bg-[#090A0D] p-1 md:hidden">
+            {treemapRects.map(({ data: pool }) => (
+              <div key={pool.id} className="min-h-[146px]">
                 <HeatmapTile
                   symbol={pool.baseTokenSymbol}
                   quoteSymbol={pool.quoteTokenSymbol}
                   ageLabel={formatAge(pool.ageHours)}
-                  venueLabel={`${pool.dexName} / ${shortAddress(pool.poolAddress)}`}
+                  venueLabel={pool.dexName}
                   image={pool.baseTokenImage}
                   priceUsd={pool.priceUsd}
                   change24h={pool.priceChange24h}
@@ -269,25 +251,77 @@ export function PoolScanner({
                     {
                       label: "Liq",
                       value: formatUsd(pool.reserveUsd),
-                      sub: pool.liquidityHealth,
                     },
                     {
                       label: "Vol",
                       value: formatUsd(pool.volume24hUsd),
-                      sub: `${pool.volToLiqRatio}x`,
                     },
                   ]}
-                  buyRatioPct={pool.buyRatioPct}
-                  signalTags={pool.signals.map((s) => s.label)}
-                  density={density}
+                  density="compact"
                   flash={flashes[pool.id] ?? null}
-                  title={`${pool.baseTokenSymbol}/${pool.quoteTokenSymbol} (${formatAge(pool.ageHours)}) on ${pool.dexName} | Price: ${formatUsd(pool.priceUsd)} | 24h: ${formatPct(pool.priceChange24h)} | Liq: ${formatUsd(pool.reserveUsd)} (${pool.liquidityHealth}) | 24h Vol: ${formatUsd(pool.volume24hUsd)} (${pool.volToLiqRatio}x) | Buy ${pool.buyRatioPct}% | Score ${pool.signalScore}`}
                   onClick={() => onInspectPool(pool)}
                 />
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+
+          {/* Desktop 1-Screen Zero-Scroll Squarified Treemap */}
+          <div className="relative hidden flex-1 min-h-0 w-full overflow-hidden rounded bg-[#090A0D] md:block">
+            {treemapRects.map(({ data: pool, x, y, width, height }) => {
+              const area = width * height;
+              const density =
+                area >= 400 && height >= 25
+                  ? "full"
+                  : area >= 180 && height >= 16
+                  ? "medium"
+                  : area >= 100 && height >= 11
+                  ? "compact"
+                  : "micro";
+
+              return (
+                <div
+                  key={pool.id}
+                  className="absolute p-[2px]"
+                  style={{
+                    left: `${x}%`,
+                    top: `${y}%`,
+                    width: `${width}%`,
+                    height: `${height}%`,
+                  }}
+                >
+                  <HeatmapTile
+                    symbol={pool.baseTokenSymbol}
+                    quoteSymbol={pool.quoteTokenSymbol}
+                    ageLabel={formatAge(pool.ageHours)}
+                    venueLabel={`${pool.dexName} / ${shortAddress(pool.poolAddress)}`}
+                    image={pool.baseTokenImage}
+                    priceUsd={pool.priceUsd}
+                    change24h={pool.priceChange24h}
+                    badgeText={String(pool.signalScore)}
+                    metrics={[
+                      {
+                        label: "Liq",
+                        value: formatUsd(pool.reserveUsd),
+                        sub: pool.liquidityHealth,
+                      },
+                      {
+                        label: "Vol",
+                        value: formatUsd(pool.volume24hUsd),
+                        sub: `${pool.volToLiqRatio}x`,
+                      },
+                    ]}
+                    buyRatioPct={pool.buyRatioPct}
+                    signalTags={pool.signals.map((s) => s.label)}
+                    density={density}
+                    flash={flashes[pool.id] ?? null}
+                    title={`${pool.baseTokenSymbol}/${pool.quoteTokenSymbol} (${formatAge(pool.ageHours)}) on ${pool.dexName} | Price: ${formatUsd(pool.priceUsd)} | 24h: ${formatPct(pool.priceChange24h)} | Liq: ${formatUsd(pool.reserveUsd)} (${pool.liquidityHealth}) | 24h Vol: ${formatUsd(pool.volume24hUsd)} (${pool.volToLiqRatio}x) | Buy ${pool.buyRatioPct}% | Score ${pool.signalScore}`}
+                    onClick={() => onInspectPool(pool)}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full min-w-[880px] text-left text-xs">

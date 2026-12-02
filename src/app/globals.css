@@ -124,3 +124,19 @@ body {
   background-color: #171a21 !important;
   border-color: #3f4454 !important;
 }
+
+/* Mobile touch & horizontal overflow polish */
+html,
+body {
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

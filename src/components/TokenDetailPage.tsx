@@ -238,10 +238,10 @@ return (
     (poolsPage - 1) * PAGE_SIZE,
     poolsPage * PAGE_SIZE
   );
-return (
-    <main className="grid w-full flex-1 items-start gap-3 px-4 py-3.5 lg:grid-cols-12 sm:px-5">
-      {/* LEFT MAIN WORKSPACE: Chart + Tabbed Analytics Deck */}
-      <div className="flex min-w-0 flex-col gap-3 lg:col-span-8 xl:col-span-9">
+  return (
+    <main className="grid w-full flex-1 items-start gap-3 px-3 py-3 lg:grid-cols-12 sm:px-5 sm:py-3.5">
+      {/* LEFT MAIN WORKSPACE: Chart + Tabbed Analytics Deck (2nd on mobile) */}
+      <div className="order-2 flex min-w-0 flex-col gap-3 lg:order-1 lg:col-span-8 xl:col-span-9">
         {/* Chart Card */}
         <section className="surface-card rounded-lg p-3.5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
@@ -298,7 +298,7 @@ return (
               )}
 
               {poolMenuOpen && token.topPools.length > 1 && (
-                <div className="absolute top-full left-0 z-30 mt-1.5 w-80 overflow-hidden rounded-md border border-zinc-800 bg-[#0C0E13] shadow-2xl sm:w-96">
+                <div className="absolute top-full left-0 z-30 mt-1.5 w-[calc(100vw-2.5rem)] max-w-sm overflow-hidden rounded-md border border-zinc-800 bg-[#0C0E13] shadow-2xl sm:w-96">
                   <div className="border-b border-zinc-800 bg-[#111318] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                     Select Liquidity Pool ({token.topPools.length})
                   </div>
@@ -418,7 +418,7 @@ return (
           </div>
 
           {chartEngine === "tradingview" && activePool ? (
-            <div className="h-[540px] w-full overflow-hidden rounded-md border border-zinc-800 bg-[#0B0E14]">
+            <div className="h-[360px] w-full overflow-hidden rounded-md border border-zinc-800 bg-[#0B0E14] sm:h-[460px] lg:h-[540px]">
               <iframe
                 key={activePool.poolAddress}
                 title={`${activePool.baseTokenSymbol}/${activePool.quoteTokenSymbol} TradingView Chart`}
@@ -429,14 +429,14 @@ return (
               />
             </div>
           ) : (
-            <OhlcvChart candles={ohlcv} height={540} />
+            <OhlcvChart candles={ohlcv} height={420} />
           )}
         </section>
 
         {/* Tabbed Bottom Analytics Deck */}
         <section className="surface-card rounded-lg">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-2.5">
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2.5 sm:px-4">
+            <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setBottomTab("trades")}
@@ -736,8 +736,8 @@ return (
         </section>
       </div>
 
-      {/* RIGHT INTELLIGENCE SIDEBAR */}
-      <aside className="flex flex-col gap-3 lg:col-span-4 xl:col-span-3">
+      {/* RIGHT INTELLIGENCE SIDEBAR (shown 1st on mobile for instant price & AI summary) */}
+      <aside className="order-1 flex flex-col gap-3 lg:order-2 lg:col-span-4 xl:col-span-3">
         {/* Identity & Price Card */}
         <section className="surface-card rounded-lg p-4">
           <div className="flex items-start gap-3">
