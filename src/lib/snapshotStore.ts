@@ -3,6 +3,7 @@ import path from "path";
 import type { SolanaPoolItem } from "./types";
 import { fetchSolanaNewPools, fetchSolanaTrendingPools } from "./coingecko";
 import { enrichPoolsWithOpenRouter } from "./openrouter";
+import { evaluateAlertsOnSnapshot } from "./telegramAlerts";
 
 export type PoolFeedMode = "trending" | "new";
 
@@ -90,6 +91,8 @@ async function refreshSnapshot(mode: PoolFeedMode): Promise<PoolSnapshot> {
 
       memorySnapshots[mode] = snapshot;
       await writeDiskSnapshot(snapshot);
+      // Dispatch Telegram alerts in the background for enabled subscribers
+      void evaluateAlertsOnSnapshot(mode, enrichedPools).catch(() => {});
       return snapshot;
     } finally {
       delete inFlightRefreshes[mode];
