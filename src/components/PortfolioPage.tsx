@@ -289,21 +289,21 @@ export function PortfolioPage() {
 
               <div className="rounded border border-zinc-800 bg-[#0C0E13] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Est. Peak Value
+                  Highest Balance
                 </div>
                 <div className="mt-1 font-mono text-lg font-bold tabular text-emerald-300 sm:text-xl">
-                  {formatUsd(portfolio.estimatedPeakValueUsd)}
+                  {formatUsd(portfolio.highestBalanceUsd)}
                 </div>
                 <div
                   className={`font-mono text-[10px] tabular ${
-                    portfolio.peakDrawdownPct >= -0.5
+                    portfolio.highestBalanceDeltaPct >= -0.5
                       ? "text-emerald-400"
                       : "text-amber-400"
                   }`}
                 >
-                  {portfolio.peakDrawdownPct >= -0.5
-                    ? "Near Peak"
-                    : `${formatPct(portfolio.peakDrawdownPct)} from peak`}
+                  {portfolio.highestBalanceDeltaPct >= -0.5
+                    ? "At Highest"
+                    : `${formatPct(portfolio.highestBalanceDeltaPct)} from high`}
                 </div>
               </div>
 
@@ -609,6 +609,11 @@ export function PortfolioPage() {
                               <span className="font-semibold text-zinc-100">
                                 {tx.action}
                               </span>
+                              {tx.dexVenue && (
+                                <span className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px] font-medium text-zinc-300">
+                                  {tx.dexVenue}
+                                </span>
+                              )}
                               <span
                                 className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
                                   tx.status === "success"

@@ -26,6 +26,7 @@ export interface WalletTransactionItem {
   blockTime: number | null;
   status: "success" | "failed";
   action: "Swap" | "Receive" | "Send" | "Interaction";
+  dexVenue?: string | null;
   feeSol: number;
   solDelta: number;
   tokenDeltas: WalletTxTokenDelta[];
@@ -34,8 +35,8 @@ export interface WalletTransactionItem {
 export interface WalletPortfolioData {
   address: string;
   totalValueUsd: number;
-  estimatedPeakValueUsd: number;
-  peakDrawdownPct: number;
+  highestBalanceUsd: number;
+  highestBalanceDeltaPct: number;
   totalSwapVolumeUsd: number;
   swapCount: number;
   change24hUsd: number;
@@ -51,6 +52,19 @@ export interface WalletPortfolioData {
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN_2022_PROGRAM_ID = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+const SOLANA_DEX_PROGRAMS: Record<string, string> = {
+  JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4: "Jupiter",
+  JUP4Fb2cqiRUcaTHdrPC8h2gNsA2ETXiPDD33WcGuJB: "Jupiter",
+  "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8": "Raydium",
+  CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK: "Raydium",
+  CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C: "Raydium",
+  whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc: "Orca",
+  LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo: "Meteora",
+  Eo7WjKq67rjJQSZxS6z3YkapzY3eMj6Xy8X5EQVn5UaB: "Meteora",
+  pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA: "PumpSwap",
+  "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P": "Pump.fun",
+};
 
 const portfolioCache = new Map<
   string,
@@ -293,16 +307,25 @@ export async function fetchSolanaWalletPortfolio(
     });
   }
 
-  // 2. Fetch parsed details for up to 12 most recent transactions
+  // 2. Fetch parsed details for up to 20 most recent transactions in 2 gentle batches
   const recentSigs = (sigsRes ?? []).slice(0, 25);
-  const detailedTxs = await Promise.all(
-    recentSigs.slice(0, 12).map((s) =>
+  const firstBatch = await Promise.all(
+    recentSigs.slice(0, 10).map((s) =>
       solanaRpc<RpcParsedTransaction>("getTransaction", [
         s.signature,
         { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
       ])
     )
   );
+  const secondBatch = await Promise.all(
+    recentSigs.slice(10, 20).map((s) =>
+      solanaRpc<RpcParsedTransaction>("getTransaction", [
+        s.signature,
+        { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+      ])
+    )
+  );
+  const detailedTxs = [...firstBatch, ...secondBatch];
 
   // Collect all mints (from holdings + recent transactions) for batched CoinGecko/GeckoTerminal lookup
   const allMints = new Set<string>([SOL_MINT, ...tokenBalances.keys()]);
@@ -387,10 +410,17 @@ export async function fetchSolanaWalletPortfolio(
     const feeSol = (tx?.meta?.fee ?? 0) / 1e9;
 
     let solDelta = 0;
+    let dexVenue: string | null = null;
     if (tx?.transaction?.message?.accountKeys && tx.meta?.preBalances && tx.meta?.postBalances) {
       const keys = tx.transaction.message.accountKeys.map((k) =>
         typeof k === "string" ? k : k.pubkey
       );
+      for (const k of keys) {
+        if (SOLANA_DEX_PROGRAMS[k]) {
+          dexVenue = SOLANA_DEX_PROGRAMS[k];
+          break;
+        }
+      }
       const walletIdx = keys.indexOf(clean);
       if (walletIdx >= 0) {
         const pre = tx.meta.preBalances[walletIdx] ?? 0;
@@ -430,6 +460,7 @@ export async function fetchSolanaWalletPortfolio(
     const hasPositiveTok = tokenDeltas.some((d) => d.delta > 0);
     const hasNegativeTok = tokenDeltas.some((d) => d.delta < 0);
     if (
+      dexVenue !== null ||
       (hasPositiveTok && hasNegativeTok) ||
       (hasPositiveTok && solDelta < -0.001) ||
       (hasNegativeTok && solDelta > 0.001)
@@ -446,6 +477,7 @@ export async function fetchSolanaWalletPortfolio(
       blockTime: sigInfo.blockTime ?? tx?.blockTime ?? null,
       status,
       action,
+      dexVenue,
       feeSol,
       solDelta,
       tokenDeltas,
@@ -463,7 +495,7 @@ export async function fetchSolanaWalletPortfolio(
     runningTokens.set(mint, info.balance);
   }
 
-  let estimatedPeakValueUsd = totalValueUsd;
+  let highestBalanceUsd = totalValueUsd;
 
   for (const tx of transactions) {
     if (tx.status === "success" && tx.action === "Swap") {
@@ -479,7 +511,7 @@ export async function fetchSolanaWalletPortfolio(
       totalSwapVolumeUsd += Math.max(solLegUsd, inTokensUsd, outTokensUsd);
     }
 
-    // Undo this transaction's deltas to reconstruct the pre-tx portfolio state
+    // Undo this transaction's deltas to reconstruct the pre-tx wallet balance
     if (tx.status === "success") {
       runningSol = Math.max(0, runningSol - tx.solDelta);
       for (const td of tx.tokenDeltas) {
@@ -493,24 +525,24 @@ export async function fetchSolanaWalletPortfolio(
         const p = metaMap.get(mint)?.priceUsd ?? 0;
         histVal += qty * p;
       }
-      if (histVal > estimatedPeakValueUsd) {
-        estimatedPeakValueUsd = histVal;
+      if (histVal > highestBalanceUsd) {
+        highestBalanceUsd = histVal;
       }
     }
   }
 
-  const peakDrawdownPct =
-    estimatedPeakValueUsd > 0
+  const highestBalanceDeltaPct =
+    highestBalanceUsd > 0
       ? Number(
-          (((totalValueUsd - estimatedPeakValueUsd) / estimatedPeakValueUsd) * 100).toFixed(2)
+          (((totalValueUsd - highestBalanceUsd) / highestBalanceUsd) * 100).toFixed(2)
         )
       : 0;
 
   const result: WalletPortfolioData = {
     address: clean,
     totalValueUsd,
-    estimatedPeakValueUsd,
-    peakDrawdownPct,
+    highestBalanceUsd,
+    highestBalanceDeltaPct,
     totalSwapVolumeUsd,
     swapCount,
     change24hUsd,
