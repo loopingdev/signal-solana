@@ -126,7 +126,7 @@ export function PortfolioPage() {
   const pagedTxs = transactions.slice((txPage - 1) * PAGE_SIZE, txPage * PAGE_SIZE);
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-3 py-4 sm:px-6 sm:py-5">
+    <main className="flex w-full flex-1 flex-col gap-3.5 px-3 py-3.5 sm:px-5 sm:py-4">
       {/* Top Bar: Wallet Lookup + Connected Switch */}
       <section className="surface-card rounded-lg p-4 sm:p-5">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
@@ -274,13 +274,36 @@ export function PortfolioPage() {
               <CoinGeckoAttribution variant="price" />
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
               <div className="rounded border border-zinc-800 bg-[#0C0E13] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Total Portfolio Value
+                  Total Portfolio
                 </div>
-                <div className="mt-1 font-mono text-xl font-bold tabular text-white sm:text-2xl">
+                <div className="mt-1 font-mono text-lg font-bold tabular text-white sm:text-xl">
                   {formatUsd(portfolio.totalValueUsd)}
+                </div>
+                <div className="font-mono text-[10px] text-zinc-500">
+                  Live USD value
+                </div>
+              </div>
+
+              <div className="rounded border border-zinc-800 bg-[#0C0E13] p-3">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Est. Peak Value
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular text-emerald-300 sm:text-xl">
+                  {formatUsd(portfolio.estimatedPeakValueUsd)}
+                </div>
+                <div
+                  className={`font-mono text-[10px] tabular ${
+                    portfolio.peakDrawdownPct >= -0.5
+                      ? "text-emerald-400"
+                      : "text-amber-400"
+                  }`}
+                >
+                  {portfolio.peakDrawdownPct >= -0.5
+                    ? "Near Peak"
+                    : `${formatPct(portfolio.peakDrawdownPct)} from peak`}
                 </div>
               </div>
 
@@ -289,7 +312,7 @@ export function PortfolioPage() {
                   Est. 24h P&amp;L
                 </div>
                 <div
-                  className={`mt-1 font-mono text-xl font-bold tabular sm:text-2xl ${
+                  className={`mt-1 font-mono text-lg font-bold tabular sm:text-xl ${
                     portfolio.change24hUsd >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}
                 >
@@ -297,7 +320,7 @@ export function PortfolioPage() {
                   {formatUsd(portfolio.change24hUsd)}
                 </div>
                 <div
-                  className={`font-mono text-[11px] tabular ${
+                  className={`font-mono text-[10px] tabular ${
                     portfolio.change24hPct >= 0 ? "text-emerald-400" : "text-rose-400"
                   }`}
                 >
@@ -307,24 +330,36 @@ export function PortfolioPage() {
 
               <div className="rounded border border-zinc-800 bg-[#0C0E13] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Native SOL Balance
+                  Swap Volume
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tabular text-white sm:text-xl">
+                  {formatUsd(portfolio.totalSwapVolumeUsd)}
+                </div>
+                <div className="font-mono text-[10px] tabular text-zinc-400">
+                  {portfolio.swapCount} recent {portfolio.swapCount === 1 ? "swap" : "swaps"}
+                </div>
+              </div>
+
+              <div className="rounded border border-zinc-800 bg-[#0C0E13] p-3">
+                <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Native SOL
                 </div>
                 <div className="mt-1 font-mono text-lg font-semibold tabular text-white">
                   {formatQty(portfolio.solBalance)} SOL
                 </div>
-                <div className="font-mono text-[11px] tabular text-zinc-400">
+                <div className="font-mono text-[10px] tabular text-zinc-400">
                   {formatUsd(portfolio.solBalance * portfolio.solPriceUsd)}
                 </div>
               </div>
 
               <div className="rounded border border-zinc-800 bg-[#0C0E13] p-3">
                 <div className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Assets &amp; Activity
+                  Assets &amp; Txs
                 </div>
                 <div className="mt-1 font-mono text-lg font-semibold tabular text-white">
                   {portfolio.holdingsCount} Tokens
                 </div>
-                <div className="font-mono text-[11px] tabular text-zinc-400">
+                <div className="font-mono text-[10px] tabular text-zinc-400">
                   {portfolio.transactions.length} Recent Txs
                 </div>
               </div>

@@ -34,6 +34,10 @@ export interface WalletTransactionItem {
 export interface WalletPortfolioData {
   address: string;
   totalValueUsd: number;
+  estimatedPeakValueUsd: number;
+  peakDrawdownPct: number;
+  totalSwapVolumeUsd: number;
+  swapCount: number;
   change24hUsd: number;
   change24hPct: number;
   solBalance: number;
@@ -448,9 +452,67 @@ export async function fetchSolanaWalletPortfolio(
     };
   });
 
+  // 5. Compute Total Swap Volume (USD) & Reconstruct Estimated Peak Portfolio Value
+  let totalSwapVolumeUsd = 0;
+  let swapCount = 0;
+
+  // Walk backwards from current holdings through parsed transactions to estimate peak value
+  let runningSol = solBalance;
+  const runningTokens = new Map<string, number>();
+  for (const [mint, info] of tokenBalances.entries()) {
+    runningTokens.set(mint, info.balance);
+  }
+
+  let estimatedPeakValueUsd = totalValueUsd;
+
+  for (const tx of transactions) {
+    if (tx.status === "success" && tx.action === "Swap") {
+      swapCount += 1;
+      const solLegUsd = Math.abs(tx.solDelta) * solPriceUsd;
+      const inTokensUsd = tx.tokenDeltas
+        .filter((d) => d.delta > 0 && d.usdValue)
+        .reduce((acc, d) => acc + (d.usdValue ?? 0), 0);
+      const outTokensUsd = tx.tokenDeltas
+        .filter((d) => d.delta < 0 && d.usdValue)
+        .reduce((acc, d) => acc + (d.usdValue ?? 0), 0);
+      // Use the larger single side so we don't double-count both legs of a swap
+      totalSwapVolumeUsd += Math.max(solLegUsd, inTokensUsd, outTokensUsd);
+    }
+
+    // Undo this transaction's deltas to reconstruct the pre-tx portfolio state
+    if (tx.status === "success") {
+      runningSol = Math.max(0, runningSol - tx.solDelta);
+      for (const td of tx.tokenDeltas) {
+        const cur = runningTokens.get(td.mint) ?? 0;
+        runningTokens.set(td.mint, Math.max(0, cur - td.delta));
+      }
+
+      let histVal = runningSol * solPriceUsd;
+      for (const [mint, qty] of runningTokens.entries()) {
+        if (qty <= 0) continue;
+        const p = metaMap.get(mint)?.priceUsd ?? 0;
+        histVal += qty * p;
+      }
+      if (histVal > estimatedPeakValueUsd) {
+        estimatedPeakValueUsd = histVal;
+      }
+    }
+  }
+
+  const peakDrawdownPct =
+    estimatedPeakValueUsd > 0
+      ? Number(
+          (((totalValueUsd - estimatedPeakValueUsd) / estimatedPeakValueUsd) * 100).toFixed(2)
+        )
+      : 0;
+
   const result: WalletPortfolioData = {
     address: clean,
     totalValueUsd,
+    estimatedPeakValueUsd,
+    peakDrawdownPct,
+    totalSwapVolumeUsd,
+    swapCount,
     change24hUsd,
     change24hPct,
     solBalance,
