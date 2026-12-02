@@ -266,7 +266,7 @@ export function PoolScanner({
           </div>
 
           {/* Desktop 1-Screen Zero-Scroll Squarified Treemap */}
-          <div className="relative hidden flex-1 min-h-0 w-full overflow-hidden rounded bg-[#090A0D] md:block">
+          <div className="relative hidden h-full min-h-[520px] flex-1 w-full overflow-hidden rounded bg-[#090A0D] md:block">
             {treemapRects.map(({ data: pool, x, y, width, height }) => {
               const area = width * height;
               const density =
