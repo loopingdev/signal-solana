@@ -4,15 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   BarChart2,
   Check,
+  CheckCircle2,
   ChevronDown,
   Copy,
+  Cpu,
   Droplets,
   Globe,
   Info,
   Layers,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Users,
@@ -21,6 +25,7 @@ import type {
   OhlcvCandle,
   PoolTrade,
   SolanaPoolItem,
+  TokenAiAnalysis,
   TokenDetailProfile,
 } from "@/lib/types";
 import { formatAge, formatPct, formatUsd, shortAddress } from "@/lib/format";
@@ -60,6 +65,12 @@ export function TokenDetailPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // OpenRouter AI Token Analysis
+  const [aiAnalysis, setAiAnalysis] = useState<TokenAiAnalysis | null>(null);
+  const [aiConfigured, setAiConfigured] = useState<boolean>(true);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState<boolean>(false);
 
   useEffect(() => {
     let active = true;
@@ -110,6 +121,35 @@ return () => {
     document.addEventListener("mousedown", handleClickOutside);
 return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const loadAiAnalysis = async (forceRefresh = false) => {
+    setAiLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (selectedPoolAddr) qs.set("pool", selectedPoolAddr);
+      if (forceRefresh) qs.set("refresh", "1");
+      const res = await fetch(
+        `/api/token/${encodeURIComponent(contractAddress)}/analyze?${qs.toString()}`
+      );
+      const data = await res.json();
+      if (data.ok) {
+        setAiConfigured(Boolean(data.configured));
+        setAiAnalysis(data.analysis || null);
+        setAiError(data.error || null);
+      } else {
+        setAiError(data.error || "Failed to load AI analysis");
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadAiAnalysis(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractAddress, selectedPoolAddr]);
 
   const handleCopyContract = () => {
     navigator.clipboard.writeText(contractAddress);
@@ -874,6 +914,123 @@ return (
               </a>
             )}
           </div>
+        </section>
+
+        {/* OpenRouter AI Token Analysis */}
+        <section className="surface-card rounded-lg p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+              <Cpu className="h-3.5 w-3.5 text-emerald-400" />
+              AI Signal Analysis
+            </h2>
+            {aiConfigured && (
+              <button
+                type="button"
+                onClick={() => void loadAiAnalysis(true)}
+                disabled={aiLoading}
+                title="Re-run OpenRouter analysis on live data"
+                className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-[#0C0E13] px-2 py-0.5 font-mono text-[10px] text-zinc-400 transition-colors hover:border-zinc-600 hover:text-white disabled:opacity-50"
+              >
+                <RefreshCw className={`h-2.5 w-2.5 ${aiLoading ? "animate-spin" : ""}`} />
+                {aiLoading ? "Analyzing" : "Refresh"}
+              </button>
+            )}
+          </div>
+
+          {!aiConfigured ? (
+            <p className="mt-2.5 text-[11px] leading-relaxed text-zinc-400">
+              Add <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-zinc-200">OPENROUTER_API_KEY</code> in{" "}
+              <code className="rounded bg-zinc-900 px-1 py-0.5 font-mono text-zinc-200">.env</code> to enable live OpenRouter AI scoring and token analysis.
+            </p>
+          ) : aiLoading && !aiAnalysis ? (
+            <div className="mt-3 space-y-2">
+              <div className="h-5 w-1/2 animate-pulse rounded bg-zinc-800" />
+              <div className="h-12 animate-pulse rounded bg-zinc-900" />
+              <div className="h-10 animate-pulse rounded bg-zinc-900" />
+            </div>
+          ) : aiAnalysis ? (
+            <div className="mt-3 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`rounded border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                    aiAnalysis.verdict === "Strong Momentum"
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : aiAnalysis.verdict === "Accumulation"
+                      ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                      : aiAnalysis.verdict === "High Risk"
+                      ? "border-rose-500/40 bg-rose-500/15 text-rose-300"
+                      : "border-zinc-700 bg-zinc-800 text-zinc-300"
+                  }`}
+                >
+                  {aiAnalysis.verdict}
+                </span>
+                <span className="font-mono text-sm font-bold tabular text-white">
+                  {aiAnalysis.aiScore}
+                  <span className="text-[11px] font-normal text-zinc-500">/100</span>
+                </span>
+              </div>
+
+              <div className="h-1.5 w-full overflow-hidden rounded-xs bg-zinc-800">
+                <div
+                  className={`h-full ${
+                    aiAnalysis.aiScore >= 70
+                      ? "bg-emerald-500"
+                      : aiAnalysis.aiScore >= 45
+                      ? "bg-sky-500"
+                      : "bg-rose-500"
+                  }`}
+                  style={{ width: `${aiAnalysis.aiScore}%` }}
+                />
+              </div>
+
+              <p className="text-xs leading-relaxed text-zinc-300">
+                {aiAnalysis.summary}
+              </p>
+
+              {aiAnalysis.bullishFactors.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                    Key Strengths
+                  </div>
+                  {aiAnalysis.bullishFactors.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start gap-1.5 text-[11px] text-zinc-300"
+                    >
+                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400" />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {aiAnalysis.riskFactors.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-mono text-[9px] uppercase tracking-wider text-zinc-500">
+                    Risk Factors
+                  </div>
+                  {aiAnalysis.riskFactors.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start gap-1.5 text-[11px] text-zinc-400"
+                    >
+                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between border-t border-zinc-800 pt-2 font-mono text-[9px] text-zinc-500">
+                <span className="truncate">{aiAnalysis.model}</span>
+                <span>{aiAnalysis.cached ? "Cached" : "Live"}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2.5 text-[11px] text-amber-300/90">
+              {aiError || "AI analysis temporarily unavailable. Click Refresh to retry."}
+            </p>
+          )}
         </section>
 
         {/* Market & Liquidity Metrics Grid */}

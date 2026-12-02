@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import type { SolanaPoolItem } from "./types";
 import { fetchSolanaNewPools, fetchSolanaTrendingPools } from "./coingecko";
+import { enrichPoolsWithOpenRouter } from "./openrouter";
 
 export type PoolFeedMode = "trending" | "new";
 
@@ -71,11 +72,13 @@ async function refreshSnapshot(mode: PoolFeedMode): Promise<PoolSnapshot> {
           ? await fetchSolanaNewPools()
           : await fetchSolanaTrendingPools();
 
+      const enrichedPools = await enrichPoolsWithOpenRouter(mode, result.pools);
+
       const snapshot: PoolSnapshot = {
         mode,
         updatedAt: new Date().toISOString(),
         fetchedAtMs: Date.now(),
-        pools: result.pools,
+        pools: enrichedPools,
       };
 
       memorySnapshots[mode] = snapshot;

@@ -50,7 +50,21 @@ export interface SolanaPoolItem {
   buyRatioPct: number;
   liquidityHealth: "Healthy" | "Growing" | "Thin" | "High Risk";
   signalScore: number;
+  aiScore?: number | null;
+  aiVerdict?: "Bullish" | "Neutral" | "Caution" | null;
+  aiReason?: string | null;
   signals: EvidenceSignal[];
+}
+
+export interface TokenAiAnalysis {
+  aiScore: number;
+  verdict: "Strong Momentum" | "Accumulation" | "Neutral" | "High Risk";
+  summary: string;
+  bullishFactors: string[];
+  riskFactors: string[];
+  model: string;
+  analyzedAt: string;
+  cached?: boolean;
 }
 
 export interface NarrativeCluster {
