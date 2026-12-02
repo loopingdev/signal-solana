@@ -37,6 +37,7 @@ import {
   TelegramIcon,
   XIcon,
 } from "./BrandIcons";
+import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 import { OhlcvChart } from "./OhlcvChart";
 
 interface TokenDetailPageProps {
@@ -470,9 +471,12 @@ return (
                 About &amp; Supply
               </button>
             </div>
-            <span className="font-mono text-[10px] text-zinc-500">
-              {activePool ? `${activePool.dexName} / ${shortAddress(activePool.poolAddress)}` : "Solana"}
-            </span>
+            <div className="flex items-center gap-3">
+              <CoinGeckoAttribution variant="data" />
+              <span className="hidden font-mono text-[10px] text-zinc-500 sm:inline">
+                {activePool ? `${activePool.dexName} / ${shortAddress(activePool.poolAddress)}` : "Solana"}
+              </span>
+            </div>
           </div>
 
           <div className="p-4">
@@ -1074,6 +1078,10 @@ return (
               value={token.holdersCount ? token.holdersCount.toLocaleString() : "—"}
               icon={<Users className="h-3 w-3 text-zinc-500" />}
             />
+          </div>
+
+          <div className="mt-3 flex justify-end border-t border-zinc-800/80 pt-2">
+            <CoinGeckoAttribution variant="price" />
           </div>
         </section>
 

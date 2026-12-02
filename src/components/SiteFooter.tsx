@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CoinGeckoIcon, GeckoTerminalIcon, SignalMark } from "./BrandIcons";
+import { GeckoTerminalIcon, SignalMark } from "./BrandIcons";
+import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 
 export function SiteFooter() {
   return (
@@ -16,23 +17,17 @@ export function SiteFooter() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-400">
-          <span>All data powered by</span>
-          <a
-            href="https://www.coingecko.com/en/api"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 transition-colors hover:text-emerald-400"
-          >
-            <CoinGeckoIcon className="h-3.5 w-3.5" />
-            <span>CoinGecko API</span>
-          </a>
-          <span className="text-zinc-700">&amp;</span>
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px] text-zinc-400">
+          <CoinGeckoAttribution
+            variant="powered"
+            className="text-[11px] font-semibold text-zinc-200"
+          />
+          <span className="text-zinc-700">•</span>
           <a
             href="https://www.geckoterminal.com"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 font-semibold text-zinc-200 transition-colors hover:text-emerald-400"
+            className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 transition-colors hover:text-emerald-400"
           >
             <GeckoTerminalIcon className="h-3.5 w-3.5" />
             <span>GeckoTerminal</span>

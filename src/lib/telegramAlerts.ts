@@ -278,7 +278,7 @@ function formatOpportunityMessage(
   lines.push(
     ``,
     `━━━━━━━━━━━━━━━━━━━━`,
-    `<i>Data: CoinGecko &amp; GeckoTerminal. Informational only — not financial advice.</i>`
+    `<i>Data provided by <a href="https://www.coingecko.com/en/api">CoinGecko</a> &amp; GeckoTerminal. Informational only — not financial advice.</i>`
   );
 
   return {

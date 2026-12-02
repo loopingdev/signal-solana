@@ -17,6 +17,7 @@ import type { SolanaPoolItem, TokenDetailProfile } from "@/lib/types";
 import { formatAge, formatPct, formatUsd, shortAddress } from "@/lib/format";
 import { buildTokenPath } from "@/lib/slug";
 import { computeTreemapLayout } from "@/lib/treemap";
+import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 import { HeatmapTile } from "./HeatmapTile";
 
 interface PoolScannerProps {
@@ -99,7 +100,8 @@ export function PoolScanner({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <CoinGeckoAttribution variant="data" className="hidden sm:inline-flex" />
           <div className="flex shrink-0 rounded border border-zinc-800 bg-[#0C0E13] p-0.5">
             <button
               type="button"

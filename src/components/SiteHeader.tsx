@@ -8,6 +8,7 @@ import type { SolanaPoolItem } from "@/lib/types";
 import { formatPct, formatUsd, shortAddress } from "@/lib/format";
 import { buildTokenPath } from "@/lib/slug";
 import { SignalMark, SolanaIcon } from "./BrandIcons";
+import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 import { TrendingTicker } from "./TrendingTicker";
 import { WalletButton } from "./WalletButton";
 
@@ -167,7 +168,10 @@ export function SiteHeader() {
             <div className="absolute top-full right-0 left-0 z-50 mt-1.5 overflow-hidden rounded-md border border-zinc-800 bg-[#0C0E13] shadow-2xl">
               <div className="flex items-center justify-between border-b border-zinc-800 bg-[#111318] px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                 <span>Solana Token Matches</span>
-                {searching && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+                <div className="flex items-center gap-2 normal-case tracking-normal">
+                  {searching && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+                  <CoinGeckoAttribution variant="source" showIcon={false} />
+                </div>
               </div>
 
               {searching && suggestions.length === 0 ? (
