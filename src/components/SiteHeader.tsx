@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Search, Settings, X } from "lucide-react";
+import { Loader2, PieChart, Search, Settings, X } from "lucide-react";
 import type { SolanaPoolItem } from "@/lib/types";
 import { formatPct, formatUsd, shortAddress } from "@/lib/format";
 import { buildTokenPath } from "@/lib/slug";
@@ -267,6 +267,13 @@ export function SiteHeader() {
           </div>
 
           <div className="hidden items-center gap-2 sm:flex">
+            <Link
+              href="/portfolio"
+              title="Wallet Portfolio & History"
+              className="inline-flex shrink-0 items-center justify-center rounded border border-zinc-800 bg-[#111318] p-1.5 text-zinc-300 transition-colors hover:border-zinc-600 hover:text-white"
+            >
+              <PieChart className="h-4 w-4" />
+            </Link>
             <Link
               href="/settings"
               title="Telegram Alert Settings"

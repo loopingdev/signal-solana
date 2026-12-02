@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
-import { Check, Copy, LogOut, RefreshCw, Wallet } from "lucide-react";
+import { Check, Copy, LogOut, PieChart, RefreshCw, Wallet } from "lucide-react";
 import { shortAddress } from "@/lib/format";
 
 export function WalletButton() {
@@ -79,6 +80,15 @@ export function WalletButton() {
           </div>
 
           <div className="p-1 font-mono text-[11px]">
+            <Link
+              href="/portfolio"
+              onClick={() => setMenuOpen(false)}
+              className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-white"
+            >
+              <PieChart className="h-3.5 w-3.5 text-emerald-400" />
+              My Portfolio
+            </Link>
+
             <button
               type="button"
               onClick={handleCopy}
