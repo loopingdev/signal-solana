@@ -137,10 +137,10 @@ export async function enrichPoolsWithOpenRouter(
     return applyBatchScores(pools, existing.scores);
   }
 
-  // Score top 20 pools by volume in one compact JSON request
+  // Score up to 36 visible pools by volume in one compact JSON request
   const topPools = [...pools]
     .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
-    .slice(0, 20);
+    .slice(0, 36);
 
   const compactInput = topPools.map((p) => ({
     id: p.poolAddress,
@@ -156,7 +156,7 @@ export async function enrichPoolsWithOpenRouter(
   }));
 
   const systemPrompt =
-    'You are an institutional Solana DEX risk & momentum analyst. Score each pool 0-99 based strictly on liquidity depth, Vol/Liq velocity, buy/sell flow balance, and pool age risk. Never predict prices. Return JSON: {"scores": [{"id": string, "score": number, "verdict": "Bullish"|"Neutral"|"Caution", "reason": string (max 10 words)}]}.';
+    'You are an institutional Solana DEX risk & momentum analyst. Score each pool 0-99 based strictly on liquidity depth, Vol/Liq velocity, buy/sell flow balance, and pool age risk. Never predict prices. Return JSON: {"scores": [{"id": string, "score": number, "verdict": "Bullish"|"Neutral"|"Caution", "reason": string (concise 1-sentence analyst insight, max 16 words)}]}.';
 
   const result = await callOpenRouterJson<{
     scores?: Array<{
@@ -182,7 +182,7 @@ export async function enrichPoolsWithOpenRouter(
     scoreMap.set(item.id, {
       aiScore: score,
       aiVerdict: verdict,
-      aiReason: String(item.reason || "").slice(0, 90),
+      aiReason: String(item.reason || "").slice(0, 140),
     });
   }
 

@@ -6,6 +6,7 @@ import {
   Activity,
   ArrowUpRight,
   Clock,
+  Cpu,
   Droplets,
   LayoutGrid,
   List,
@@ -44,6 +45,27 @@ export function PoolScanner({
   onInspectPool,
 }: PoolScannerProps) {
   const [displayMode, setDisplayMode] = useState<"heatmap" | "table">("heatmap");
+  const [hoveredPool, setHoveredPool] = useState<SolanaPoolItem | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const handleTileMouseMove = (
+    e: React.MouseEvent<HTMLDivElement>,
+    pool: SolanaPoolItem
+  ) => {
+    const cardW = 320;
+    const cardH = 235;
+    const pad = 16;
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+
+    let x = e.clientX + 16;
+    let y = e.clientY + 16;
+    if (x + cardW + pad > vw) x = Math.max(pad, e.clientX - cardW - 16);
+    if (y + cardH + pad > vh) y = Math.max(pad, e.clientY - cardH - 16);
+
+    setHoveredPool(pool);
+    setHoverPos({ x, y });
+  };
 
   // Compute exact 100% x 100% squarified treemap rects for zero-scroll 1-screen fit
   const treemapRects = useMemo(() => {
@@ -266,7 +288,10 @@ export function PoolScanner({
           </div>
 
           {/* Desktop 1-Screen Zero-Scroll Squarified Treemap */}
-          <div className="relative hidden h-full min-h-[520px] flex-1 w-full overflow-hidden rounded bg-[#090A0D] md:block">
+          <div
+            onMouseLeave={() => setHoveredPool(null)}
+            className="relative hidden h-full min-h-[520px] flex-1 w-full overflow-hidden rounded bg-[#090A0D] md:block"
+          >
             {treemapRects.map(({ data: pool, x, y, width, height }) => {
               const area = width * height;
               const density =
@@ -281,6 +306,9 @@ export function PoolScanner({
               return (
                 <div
                   key={pool.id}
+                  onMouseEnter={(e) => handleTileMouseMove(e, pool)}
+                  onMouseMove={(e) => handleTileMouseMove(e, pool)}
+                  onMouseLeave={() => setHoveredPool(null)}
                   className="absolute p-[2px]"
                   style={{
                     left: `${x}%`,
@@ -297,7 +325,7 @@ export function PoolScanner({
                     image={pool.baseTokenImage}
                     priceUsd={pool.priceUsd}
                     change24h={pool.priceChange24h}
-                    badgeText={String(pool.signalScore)}
+                    badgeText={String(pool.aiScore ?? pool.signalScore)}
                     metrics={[
                       {
                         label: "Liq",
@@ -314,13 +342,119 @@ export function PoolScanner({
                     signalTags={pool.signals.map((s) => s.label)}
                     density={density}
                     flash={flashes[pool.id] ?? null}
-                    title={`${pool.baseTokenSymbol}/${pool.quoteTokenSymbol} (${formatAge(pool.ageHours)}) on ${pool.dexName} | Price: ${formatUsd(pool.priceUsd)} | 24h: ${formatPct(pool.priceChange24h)} | Liq: ${formatUsd(pool.reserveUsd)} (${pool.liquidityHealth}) | 24h Vol: ${formatUsd(pool.volume24hUsd)} (${pool.volToLiqRatio}x) | Buy ${pool.buyRatioPct}% | Score ${pool.signalScore}`}
                     onClick={() => onInspectPool(pool)}
                   />
                 </div>
               );
             })}
           </div>
+
+          {/* Floating Hover AI Analytics Card (Desktop) */}
+          {hoveredPool && (
+            <div
+              className="pointer-events-none fixed z-50 hidden w-80 rounded-lg border border-zinc-700 bg-[#0B0E14]/98 p-3.5 shadow-2xl backdrop-blur-md md:block"
+              style={{ left: hoverPos.x, top: hoverPos.y }}
+            >
+              <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-2.5">
+                <div className="flex min-w-0 items-center gap-2">
+                  {hoveredPool.baseTokenImage ? (
+                    <img
+                      src={hoveredPool.baseTokenImage}
+                      alt={hoveredPool.baseTokenSymbol}
+                      className="h-7 w-7 shrink-0 rounded-full border border-zinc-800 bg-zinc-950 object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-zinc-800 bg-zinc-950 font-mono text-[10px] font-bold text-zinc-300">
+                      {hoveredPool.baseTokenSymbol.slice(0, 3)}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate font-mono text-xs font-bold text-white">
+                      {hoveredPool.baseTokenSymbol}
+                      <span className="font-normal text-zinc-500">
+                        /{hoveredPool.quoteTokenSymbol}
+                      </span>
+                    </div>
+                    <div className="truncate font-mono text-[10px] text-zinc-400">
+                      {hoveredPool.dexName} • Age {formatAge(hoveredPool.ageHours)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="shrink-0 text-right font-mono tabular">
+                  <div className="text-xs font-bold text-white">
+                    {formatUsd(hoveredPool.priceUsd)}
+                  </div>
+                  <div
+                    className={`text-[10px] font-semibold ${
+                      (hoveredPool.priceChange24h ?? 0) >= 0
+                        ? "text-emerald-400"
+                        : "text-rose-400"
+                    }`}
+                  >
+                    {formatPct(hoveredPool.priceChange24h)} (24h)
+                  </div>
+                </div>
+              </div>
+
+              {/* AI Score & Verdict */}
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+                  <Cpu className="h-3.5 w-3.5 text-emerald-400" />
+                  {hoveredPool.aiScore != null ? "AI Rating" : "Signal Score"}
+                </span>
+                <div className="flex items-center gap-1.5 font-mono">
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                      hoveredPool.aiVerdict === "Bullish"
+                        ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                        : hoveredPool.aiVerdict === "Caution"
+                        ? "border-amber-500/40 bg-amber-500/15 text-amber-300"
+                        : "border-zinc-700 bg-zinc-800 text-zinc-300"
+                    }`}
+                  >
+                    {hoveredPool.aiVerdict || hoveredPool.liquidityHealth}
+                  </span>
+                  <span className="text-xs font-bold tabular text-emerald-400">
+                    {hoveredPool.aiScore ?? hoveredPool.signalScore}/100
+                  </span>
+                </div>
+              </div>
+
+              {/* AI Analyst Insight */}
+              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-300">
+                {hoveredPool.aiReason ||
+                  hoveredPool.signals[0]?.detail ||
+                  `${hoveredPool.liquidityHealth} liquidity pool with ${hoveredPool.volToLiqRatio}x 24h volume turnover and ${hoveredPool.buyRatioPct}% buy-side flow.`}
+              </p>
+
+              {/* Quick Metrics */}
+              <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded border border-zinc-800 bg-[#111318] p-2 font-mono text-[10px] tabular">
+                <div>
+                  <div className="text-[9px] uppercase text-zinc-500">Liquidity</div>
+                  <div className="font-semibold text-zinc-100">
+                    {formatUsd(hoveredPool.reserveUsd)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase text-zinc-500">24h Vol</div>
+                  <div className="font-semibold text-zinc-100">
+                    {formatUsd(hoveredPool.volume24hUsd)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase text-zinc-500">Buy Flow</div>
+                  <div className="font-semibold text-emerald-400">
+                    {hoveredPool.buyRatioPct}%
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-2 font-mono text-[9px] text-zinc-500">
+                Click tile for full TradingView chart &amp; deep AI brief
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <div className="flex-1 min-h-0 overflow-auto">
