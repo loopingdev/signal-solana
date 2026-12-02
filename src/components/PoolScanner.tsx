@@ -9,7 +9,6 @@ import {
   Droplets,
   LayoutGrid,
   List,
-  Search,
   ShieldAlert,
   ShieldCheck,
   TrendingUp,
@@ -31,7 +30,6 @@ interface PoolScannerProps {
   lastUpdated?: string | null;
   isPaused?: boolean;
   onModeChange: (mode: "trending" | "new") => void;
-  onSearch: (query: string) => void;
   onInspectPool: (pool: SolanaPoolItem) => void;
 }
 
@@ -46,18 +44,9 @@ export function PoolScanner({
   lastUpdated = null,
   isPaused = false,
   onModeChange,
-  onSearch,
   onInspectPool,
 }: PoolScannerProps) {
-  const [inputValue, setInputValue] = useState(searchQuery);
   const [displayMode, setDisplayMode] = useState<"heatmap" | "table">("heatmap");
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (inputValue.trim()) {
-      onSearch(inputValue.trim());
-    }
-  };
 
   // Compute exact 100% x 100% squarified treemap rects for zero-scroll 1-screen fit
   const treemapRects = useMemo(() => {
@@ -170,23 +159,6 @@ export function PoolScanner({
               <List className="h-3.5 w-3.5" />
             </button>
           </div>
-
-          <form onSubmit={handleSubmit} className="relative flex w-56 items-center sm:w-72">
-            <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-500" />
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Search symbol or address..."
-              className="w-full rounded border border-zinc-800 bg-[#0C0E13] py-1 pl-8 pr-14 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="absolute right-1 rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-medium text-zinc-200 transition-colors hover:bg-zinc-700"
-            >
-              Scan
-            </button>
-          </form>
         </div>
       </div>
 

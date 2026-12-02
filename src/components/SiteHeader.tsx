@@ -1,34 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import type { SolanaMarketToken } from "@/lib/types";
-import { formatPct, formatUsd } from "@/lib/format";
+import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import { SignalMark, SolanaIcon } from "./BrandIcons";
 
 export function SiteHeader() {
-  const [solToken, setSolToken] = useState<SolanaMarketToken | null>(null);
-  const [ecosystemVolume, setEcosystemVolume] = useState<number>(0);
-  const [ecosystemMcap, setEcosystemMcap] = useState<number>(0);
-  const [cgTier, setCgTier] = useState<string>("keyless");
+  const router = useRouter();
+  const [query, setQuery] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    fetch("/api/narratives")
-      .then((res) => res.json())
-      .then((data) => {
-        if (!active || !data?.ok) return;
-        setSolToken(data.sol || null);
-        setEcosystemVolume(data.ecosystemStats?.totalVolume24h || 0);
-        setEcosystemMcap(data.ecosystemStats?.totalMarketCap || 0);
-        setCgTier(data.tier || "keyless");
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    router.push(`/?q=${encodeURIComponent(trimmed)}`);
+  };
 
   return (
     <header className="sticky top-0 z-40 shrink-0 w-full border-b border-zinc-800 bg-[#090A0D]/95 backdrop-blur-sm">
@@ -52,48 +39,27 @@ export function SiteHeader() {
           </div>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <KpiPill
-            label="SOL"
-            value={solToken ? formatUsd(solToken.current_price) : "—"}
-            sub={solToken ? formatPct(solToken.price_change_percentage_24h) : undefined}
-            positive={(solToken?.price_change_percentage_24h ?? 0) >= 0}
+        {/* Global Search Bar */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="relative flex w-full max-w-xs items-center sm:w-80"
+        >
+          <Search className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-zinc-500" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search token, symbol, or address..."
+            className="w-full rounded border border-zinc-800 bg-[#111318] py-1.5 pl-8 pr-16 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-zinc-600 focus:outline-none"
           />
-          <KpiPill
-            label="24h Vol"
-            value={ecosystemVolume ? formatUsd(ecosystemVolume) : "—"}
-          />
-          <KpiPill
-            label="MCap"
-            value={ecosystemMcap ? formatUsd(ecosystemMcap) : "—"}
-          />
-          <KpiPill label="Feed" value={`CG ${cgTier}`} />
-        </div>
+          <button
+            type="submit"
+            className="absolute right-1 rounded bg-zinc-800 px-2.5 py-1 text-[10px] font-semibold text-zinc-200 transition-colors hover:bg-zinc-700 hover:text-white"
+          >
+            Search
+          </button>
+        </form>
       </div>
     </header>
-  );
-}
-
-function KpiPill({
-  label,
-  value,
-  sub,
-  positive,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  positive?: boolean;
-}) {
-  return (
-    <div className="flex items-center gap-1.5 rounded border border-zinc-800 bg-[#111318] px-2 py-1 font-mono text-[11px] tabular">
-      <span className="text-[10px] uppercase tracking-wider text-zinc-500">{label}</span>
-      <span className="font-semibold text-zinc-100">{value}</span>
-      {sub && (
-        <span className={positive ? "text-emerald-400" : "text-rose-400"}>
-          {sub}
-        </span>
-      )}
-    </div>
   );
 }

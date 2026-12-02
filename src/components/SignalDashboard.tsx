@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { SolanaPoolItem, TokenDetailProfile } from "@/lib/types";
 import { formatUsd } from "@/lib/format";
 import { buildTokenPath } from "@/lib/slug";
@@ -18,6 +18,8 @@ const IDLE_PAUSE_MS = 120_000; // Pause live polling after 2m of no user interac
 
 export function SignalDashboard({ initialMode = "trending" }: SignalDashboardProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlQuery = searchParams.get("q")?.trim() || "";
 
   const [poolMode, setPoolMode] = useState<"trending" | "new" | "search">(initialMode);
   const [searchQuery, setSearchQuery] = useState("");
@@ -116,15 +118,21 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
     []
   );
 
-  // Initial load on route/mode change
+  // Initial load on route/mode or header search query change
   useEffect(() => {
     prevSnapshotRef.current = new Map();
     lastSnapshotVersionRef.current = null;
     setFlashes({});
-    setPoolMode(initialMode);
-    setSearchQuery("");
-    loadPools(initialMode, "", false);
-  }, [initialMode, loadPools]);
+    if (urlQuery) {
+      setPoolMode("search");
+      setSearchQuery(urlQuery);
+      loadPools("search", urlQuery, false);
+    } else {
+      setPoolMode(initialMode);
+      setSearchQuery("");
+      loadPools(initialMode, "", false);
+    }
+  }, [initialMode, urlQuery, loadPools]);
 
   // Track visitor activity & tab visibility so polling pauses when idle or tab is hidden
   useEffect(() => {
@@ -213,13 +221,6 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
           setSearchQuery("");
           router.push(targetRoute);
           loadPools(nextMode, "", false);
-        }}
-        onSearch={(q) => {
-          prevSnapshotRef.current = new Map();
-          setFlashes({});
-          setSearchQuery(q);
-          setPoolMode("search");
-          loadPools("search", q, false);
         }}
         onInspectPool={handleInspectPool}
       />

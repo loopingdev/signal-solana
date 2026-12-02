@@ -1020,11 +1020,6 @@ return (
                   ))}
                 </div>
               )}
-
-              <div className="flex items-center justify-between border-t border-zinc-800 pt-2 font-mono text-[9px] text-zinc-500">
-                <span className="truncate">{aiAnalysis.model}</span>
-                <span>{aiAnalysis.cached ? "Cached" : "Live"}</span>
-              </div>
             </div>
           ) : (
             <p className="mt-2.5 text-[11px] text-amber-300/90">

@@ -1,5 +1,10 @@
+import { Suspense } from "react";
 import { SignalDashboard } from "@/components/SignalDashboard";
 
 export default function NewPoolsPage() {
-  return <SignalDashboard initialMode="new" />;
+  return (
+    <Suspense fallback={null}>
+      <SignalDashboard initialMode="new" />
+    </Suspense>
+  );
 }
