@@ -28,8 +28,6 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
   const [poolsLoading, setPoolsLoading] = useState(true);
   const [poolsError, setPoolsError] = useState<string | null>(null);
   const [flashes, setFlashes] = useState<Record<string, FlashType>>({});
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
-  const [isPaused, setIsPaused] = useState(false);
 
   const prevSnapshotRef = useRef<Map<string, SolanaPoolItem>>(new Map());
   const lastSnapshotVersionRef = useRef<string | null>(null);
@@ -98,11 +96,6 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
         prevSnapshotRef.current = new Map(incoming.map((p) => [p.id, p]));
         setPools(incoming);
         setSearchTokenProfile(mode === "search" ? data.tokenProfile || null : null);
-        setLastUpdated(
-          snapshotVersion
-            ? new Date(snapshotVersion).toLocaleTimeString()
-            : new Date().toLocaleTimeString()
-        );
       } catch (err) {
         if (!silent) {
           setPoolsError(
@@ -138,15 +131,11 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
   useEffect(() => {
     const markActive = () => {
       lastActivityRef.current = Date.now();
-      setIsPaused(false);
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        setIsPaused(true);
-      } else {
+      if (document.visibilityState === "visible") {
         lastActivityRef.current = Date.now();
-        setIsPaused(false);
       }
     };
 
@@ -171,11 +160,9 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
 
     const interval = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-        setIsPaused(true);
         return;
       }
       if (Date.now() - lastActivityRef.current >= IDLE_PAUSE_MS) {
-        setIsPaused(true);
         return;
       }
       loadPools(poolMode, "", true);
@@ -210,8 +197,6 @@ export function SignalDashboard({ initialMode = "trending" }: SignalDashboardPro
         searchQuery={searchQuery}
         tokenProfile={searchTokenProfile}
         flashes={flashes}
-        lastUpdated={lastUpdated}
-        isPaused={isPaused}
         onModeChange={(nextMode) => {
           const targetRoute = nextMode === "new" ? "/new-pools" : "/smart-momentum";
           prevSnapshotRef.current = new Map();

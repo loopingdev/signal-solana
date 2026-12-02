@@ -27,8 +27,6 @@ interface PoolScannerProps {
   searchQuery: string;
   tokenProfile?: TokenDetailProfile | null;
   flashes?: Record<string, "up" | "down" | "new">;
-  lastUpdated?: string | null;
-  isPaused?: boolean;
   onModeChange: (mode: "trending" | "new") => void;
   onInspectPool: (pool: SolanaPoolItem) => void;
 }
@@ -41,8 +39,6 @@ export function PoolScanner({
   searchQuery,
   tokenProfile = null,
   flashes = {},
-  lastUpdated = null,
-  isPaused = false,
   onModeChange,
   onInspectPool,
 }: PoolScannerProps) {
@@ -99,35 +95,6 @@ export function PoolScanner({
             <span className="inline-flex items-center gap-1 rounded border border-zinc-700 bg-zinc-900 px-2 py-1 font-mono text-[11px] text-zinc-200">
               <Activity className="h-3 w-3 text-emerald-400" />
               {searchQuery}
-            </span>
-          )}
-
-          {mode !== "search" && (
-            <span
-              className="ml-1 inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-[#0C0E13] px-2 py-1 font-mono text-[10px] text-zinc-400"
-              title={
-                isPaused
-                  ? "Paused due to inactivity — move cursor to resume live updates"
-                  : "Reading shared live JSON snapshot every 1s"
-              }
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isPaused ? "bg-zinc-500" : "bg-emerald-500"
-                }`}
-              />
-              <span
-                className={`font-semibold ${
-                  isPaused ? "text-zinc-400" : "text-emerald-400"
-                }`}
-              >
-                {isPaused ? "PAUSED" : "LIVE"}
-              </span>
-              {lastUpdated && (
-                <span className="hidden text-zinc-500 sm:inline tabular">
-                  {lastUpdated}
-                </span>
-              )}
             </span>
           )}
         </div>
