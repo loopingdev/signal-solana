@@ -1,0 +1,130 @@
+import { promises as fs } from "fs";
+import path from "path";
+import type { SolanaPoolItem } from "./types";
+import { fetchSolanaNewPools, fetchSolanaTrendingPools } from "./coingecko";
+
+export type PoolFeedMode = "trending" | "new";
+
+export interface PoolSnapshot {
+  mode: PoolFeedMode;
+  updatedAt: string;
+  fetchedAtMs: number;
+  pools: SolanaPoolItem[];
+}
+
+const CACHE_DIR = path.join(process.cwd(), ".cache");
+const UPSTREAM_REFRESH_MS = Math.max(
+  5_000,
+  Number(process.env.POOL_REFRESH_MS || 15_000)
+);
+
+const memorySnapshots: Partial<Record<PoolFeedMode, PoolSnapshot>> = {};
+const inFlightRefreshes: Partial<Record<PoolFeedMode, Promise<PoolSnapshot>>> = {};
+const lastVisitorAtMs: Partial<Record<PoolFeedMode, number>> = {};
+
+// If no visitor has requested a feed within this window, upstream refreshes remain completely paused.
+const VISITOR_ACTIVE_WINDOW_MS = 30_000;
+
+export function hasActiveVisitor(mode: PoolFeedMode): boolean {
+  const last = lastVisitorAtMs[mode] ?? 0;
+  return Date.now() - last <= VISITOR_ACTIVE_WINDOW_MS;
+}
+
+function getSnapshotPath(mode: PoolFeedMode): string {
+  return path.join(CACHE_DIR, `pools-${mode}.json`);
+}
+
+async function readDiskSnapshot(mode: PoolFeedMode): Promise<PoolSnapshot | null> {
+  try {
+    const raw = await fs.readFile(getSnapshotPath(mode), "utf-8");
+    const parsed = JSON.parse(raw) as PoolSnapshot;
+    if (Array.isArray(parsed.pools)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeDiskSnapshot(snapshot: PoolSnapshot): Promise<void> {
+  try {
+    await fs.mkdir(CACHE_DIR, { recursive: true });
+    const filePath = getSnapshotPath(snapshot.mode);
+    const tmpPath = `${filePath}.tmp`;
+    await fs.writeFile(tmpPath, JSON.stringify(snapshot), "utf-8");
+    await fs.rename(tmpPath, filePath);
+  } catch {
+    // Disk write failure should not break in-memory serving
+  }
+}
+
+async function refreshSnapshot(mode: PoolFeedMode): Promise<PoolSnapshot> {
+  if (inFlightRefreshes[mode]) {
+    return inFlightRefreshes[mode]!;
+  }
+
+  const job = (async () => {
+    try {
+      const result =
+        mode === "new"
+          ? await fetchSolanaNewPools()
+          : await fetchSolanaTrendingPools();
+
+      const snapshot: PoolSnapshot = {
+        mode,
+        updatedAt: new Date().toISOString(),
+        fetchedAtMs: Date.now(),
+        pools: result.pools,
+      };
+
+      memorySnapshots[mode] = snapshot;
+      await writeDiskSnapshot(snapshot);
+      return snapshot;
+    } finally {
+      delete inFlightRefreshes[mode];
+    }
+  })();
+
+  inFlightRefreshes[mode] = job;
+  return job;
+}
+
+/**
+ * Single-writer / multi-reader demand-driven snapshot reader:
+ * - Zero background timers: when there are NO active visitors, ZERO upstream API calls are made
+ *   and the last JSON snapshot stays preserved on disk (.cache/pools-*.json).
+ * - When 1 or 1,000 active visitors are online, upstream CoinGecko / GeckoTerminal is called
+ *   at most once per UPSTREAM_REFRESH_MS window using stale-while-revalidate.
+ */
+export async function getSharedPoolSnapshot(mode: PoolFeedMode): Promise<PoolSnapshot> {
+  const now = Date.now();
+  lastVisitorAtMs[mode] = now;
+
+  let current = memorySnapshots[mode] ?? null;
+
+  if (!current) {
+    current = await readDiskSnapshot(mode);
+    if (current) {
+      memorySnapshots[mode] = current;
+    }
+  }
+
+  // First-ever cold start (no memory or disk snapshot yet): fetch synchronously once
+  if (!current) {
+    return refreshSnapshot(mode);
+  }
+
+  // Only trigger a background refresh when a live visitor is active and the snapshot is stale
+  if (
+    hasActiveVisitor(mode) &&
+    now - current.fetchedAtMs >= UPSTREAM_REFRESH_MS &&
+    !inFlightRefreshes[mode]
+  ) {
+    void refreshSnapshot(mode).catch(() => {
+      // Keep serving last good snapshot if upstream rate-limits or hiccups
+    });
+  }
+
+  return current;
+}
