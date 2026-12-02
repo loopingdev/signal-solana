@@ -128,12 +128,18 @@ export async function getSharedPoolSnapshot(mode: PoolFeedMode): Promise<PoolSna
     return refreshSnapshot(mode);
   }
 
-  // Only trigger a background refresh when a live visitor is active, not in backoff, and snapshot is stale
+  // If OpenRouter is enabled and the current snapshot has no AI insights yet, enrich immediately once
+  const missingAi =
+    Boolean(process.env.OPENROUTER_API_KEY?.trim()) &&
+    current.pools.length > 0 &&
+    !current.pools.some((p) => Boolean(p.aiReason));
+
+  // Only trigger a background refresh when a live visitor is active, not in backoff, and snapshot is stale (or missing AI)
   const inBackoff = now < (backoffUntilMs[mode] ?? 0);
   if (
     hasActiveVisitor(mode) &&
     !inBackoff &&
-    now - current.fetchedAtMs >= UPSTREAM_REFRESH_MS &&
+    (missingAi || now - current.fetchedAtMs >= UPSTREAM_REFRESH_MS) &&
     !inFlightRefreshes[mode]
   ) {
     void refreshSnapshot(mode).catch(() => {

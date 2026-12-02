@@ -46,6 +46,7 @@ interface TokenDetailPageProps {
 }
 
 type BottomTab = "trades" | "pools" | "about";
+type MobileSection = "chart" | "ai" | "trades" | "info";
 
 export function TokenDetailPage({
   contractAddress,
@@ -59,6 +60,7 @@ export function TokenDetailPage({
   const [chartEngine, setChartEngine] = useState<"tradingview" | "native">("tradingview");
   const [timeframe, setTimeframe] = useState<"minute" | "hour" | "day">("hour");
   const [bottomTab, setBottomTab] = useState<BottomTab>("trades");
+  const [mobileSection, setMobileSection] = useState<MobileSection>("chart");
   const [tradesPage, setTradesPage] = useState(1);
   const [poolsPage, setPoolsPage] = useState(1);
   const [ohlcv, setOhlcv] = useState<OhlcvCandle[]>([]);
@@ -240,10 +242,43 @@ return (
   );
   return (
     <main className="grid w-full flex-1 items-start gap-3 px-3 py-3 lg:grid-cols-12 sm:px-5 sm:py-3.5">
-      {/* LEFT MAIN WORKSPACE: Chart + Tabbed Analytics Deck (2nd on mobile) */}
-      <div className="order-2 flex min-w-0 flex-col gap-3 lg:order-1 lg:col-span-8 xl:col-span-9">
+      {/* Mobile-Only Sticky Segmented Navigation (Chart | AI & Stats | Trades | Pools & Info) */}
+      <div className="order-1 col-span-full flex gap-1 rounded-lg border border-zinc-800 bg-[#111318] p-1 font-mono text-[11px] lg:hidden">
+        {(
+          [
+            { id: "chart", label: "Chart" },
+            { id: "ai", label: "AI & Stats" },
+            { id: "trades", label: "Trades" },
+            { id: "info", label: "Pools" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setMobileSection(tab.id);
+              if (tab.id === "trades") setBottomTab("trades");
+              if (tab.id === "info") setBottomTab("pools");
+            }}
+            className={`flex-1 rounded py-2 text-center font-semibold transition-colors ${
+              mobileSection === tab.id
+                ? "bg-zinc-100 text-zinc-950"
+                : "text-zinc-400 hover:text-zinc-100"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* LEFT MAIN WORKSPACE: Chart + Tabbed Analytics Deck */}
+      <div className="order-3 flex min-w-0 flex-col gap-3 lg:order-1 lg:col-span-8 xl:col-span-9">
         {/* Chart Card */}
-        <section className="surface-card rounded-lg p-3.5">
+        <section
+          className={`surface-card rounded-lg p-3 sm:p-3.5 ${
+            mobileSection === "chart" ? "block" : "hidden lg:block"
+          }`}
+        >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
             {/* Custom Pool Dropdown with Token Logo */}
             <div className="relative" ref={poolDropdownRef}>
@@ -434,7 +469,13 @@ return (
         </section>
 
         {/* Tabbed Bottom Analytics Deck */}
-        <section className="surface-card rounded-lg">
+        <section
+          className={`surface-card rounded-lg ${
+            mobileSection === "trades" || mobileSection === "info"
+              ? "block"
+              : "hidden lg:block"
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-2.5 sm:px-4">
             <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto">
               <button
@@ -479,15 +520,72 @@ return (
             </div>
           </div>
 
-          <div className="p-4">
+          <div className="p-3 sm:p-4">
             {bottomTab === "trades" && (
-              <div className="overflow-x-auto">
+              <div>
                 {trades.length === 0 ? (
                   <p className="py-8 text-center text-xs text-zinc-500">
                     No recent onchain trades returned for this pool.
                   </p>
                 ) : (
-                  <table className="w-full min-w-[600px] text-left font-mono text-[11px] tabular">
+                  <>
+                    {/* Mobile Compact Trade Cards */}
+                    <div className="divide-y divide-zinc-800/70 sm:hidden">
+                      {pagedTrades.map((t, idx) => (
+                        <div
+                          key={`${t.txHash}-m-${idx}`}
+                          className="flex items-center justify-between gap-2 py-2.5 font-mono text-[11px] tabular"
+                        >
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                  t.kind === "buy"
+                                    ? "bg-emerald-500/15 text-emerald-400"
+                                    : "bg-rose-500/15 text-rose-400"
+                                }`}
+                              >
+                                {t.kind}
+                              </span>
+                              <span className="text-[10px] text-zinc-400">
+                                {formatTimeAgo(t.timestamp)}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-zinc-500">
+                              {t.txFromAddress ? shortAddress(t.txFromAddress) : "Maker"} •{" "}
+                              {t.txHash ? (
+                                <a
+                                  href={`https://solscan.io/tx/${t.txHash}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-zinc-300 underline"
+                                >
+                                  Tx
+                                </a>
+                              ) : (
+                                "—"
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div
+                              className={`text-xs font-semibold ${
+                                t.kind === "buy" ? "text-emerald-300" : "text-rose-300"
+                              }`}
+                            >
+                              {formatUsd(t.volumeUsd)}
+                            </div>
+                            <div className="text-[10px] text-zinc-400">
+                              @ {formatUsd(t.priceUsd)}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table */}
+                    <div className="hidden overflow-x-auto sm:block">
+                      <table className="w-full min-w-[600px] text-left font-mono text-[11px] tabular">
                     <thead className="bg-[#111318] text-[10px] uppercase tracking-wider text-zinc-500">
                       <tr className="border-b border-zinc-800">
                         <th className="pb-2">Time</th>
@@ -555,6 +653,8 @@ return (
                       ))}
                     </tbody>
                   </table>
+                    </div>
+                  </>
                 )}
                 {trades.length > PAGE_SIZE && (
                   <PaginationBar
@@ -736,10 +836,10 @@ return (
         </section>
       </div>
 
-      {/* RIGHT INTELLIGENCE SIDEBAR (shown 1st on mobile for instant price & AI summary) */}
-      <aside className="order-1 flex flex-col gap-3 lg:order-2 lg:col-span-4 xl:col-span-3">
-        {/* Identity & Price Card */}
-        <section className="surface-card rounded-lg p-4">
+      {/* RIGHT INTELLIGENCE SIDEBAR (Identity always visible at top on mobile; AI/Metrics/Flow shown under AI & Stats tab) */}
+      <aside className="order-2 flex flex-col gap-3 lg:order-2 lg:col-span-4 xl:col-span-3">
+        {/* Identity & Price Card (Always visible on both mobile and desktop) */}
+        <section className="surface-card rounded-lg p-3.5 sm:p-4">
           <div className="flex items-start gap-3">
             {token.image ? (
               <img
@@ -921,7 +1021,11 @@ return (
         </section>
 
         {/* OpenRouter AI Token Analysis */}
-        <section className="surface-card rounded-lg p-4">
+        <section
+          className={`surface-card rounded-lg p-4 ${
+            mobileSection === "ai" ? "block" : "hidden lg:block"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
               <Cpu className="h-3.5 w-3.5 text-emerald-400" />
@@ -1033,7 +1137,11 @@ return (
         </section>
 
         {/* Market & Liquidity Metrics Grid */}
-        <section className="surface-card rounded-lg p-4">
+        <section
+          className={`surface-card rounded-lg p-4 ${
+            mobileSection === "ai" ? "block" : "hidden lg:block"
+          }`}
+        >
           <div className="mb-2.5 flex items-center justify-between">
             <h2 className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
               <BarChart2 className="h-3.5 w-3.5 text-zinc-500" />
@@ -1087,7 +1195,11 @@ return (
 
         {/* 24h Order Flow & Trader Breakdown */}
         {activePool && (
-          <section className="surface-card rounded-lg p-4">
+          <section
+            className={`surface-card rounded-lg p-4 ${
+              mobileSection === "ai" ? "block" : "hidden lg:block"
+            }`}
+          >
             <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
               24h Order Flow &amp; Traders
             </h2>

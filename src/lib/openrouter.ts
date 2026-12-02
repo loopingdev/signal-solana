@@ -149,12 +149,12 @@ export async function enrichPoolsWithOpenRouter(
   }
 
   const systemPrompt =
-    'You are SIGNAL, a sharp Solana DEX market analyst. For EVERY pool in the input array, write a clear, plain-English analysis grounded strictly in its live metrics (liquidity, 24h volume, Vol/Liq ratio, 1h & 24h price action, buy/sell flow, pool age). Never predict prices. Return JSON: {"scores": [{"id": string, "score": integer 1-99, "verdict": "Bullish"|"Neutral"|"Caution", "reason": string (1-2 clear, natural sentences explaining what is happening right now), "risk": string (short key risk to watch, max 12 words)}]}.';
+    'You are SIGNAL, a sharp Solana DEX market analyst. For EVERY pool in the input array, write a clear, plain-English analysis grounded strictly in its live metrics (liquidity, 24h volume, Vol/Liq ratio, 1h & 24h price action, buy/sell flow, pool age). Never predict prices. Return JSON: {"scores": [{"i": number (exact input index), "score": integer 1-99, "verdict": "Bullish"|"Neutral"|"Caution", "reason": string (1-2 clear sentences explaining what is happening right now), "risk": string (short key risk to watch, max 12 words)}]}.';
 
   const chunkResults = await Promise.all(
-    chunks.map((chunk) => {
-      const compactInput = chunk.map((p) => ({
-        id: p.poolAddress,
+    chunks.map(async (chunk) => {
+      const compactInput = chunk.map((p, idx) => ({
+        i: idx,
         pair: `${p.baseTokenSymbol}/${p.quoteTokenSymbol}`,
         dex: p.dexName,
         ageH: p.ageHours ? Number(p.ageHours.toFixed(1)) : null,
@@ -166,28 +166,37 @@ export async function enrichPoolsWithOpenRouter(
         buyPct: p.buyRatioPct,
         tx24h: p.buys24h + p.sells24h,
       }));
-      return callOpenRouterJson<{
+      const res = await callOpenRouterJson<{
         scores?: Array<{
-          id: string;
+          i?: number;
+          id?: string;
           score: number;
           verdict: "Bullish" | "Neutral" | "Caution";
           reason: string;
           risk?: string;
         }>;
       }>(systemPrompt, JSON.stringify(compactInput));
+      return { chunk, res };
     })
   );
 
   const scoreMap = new Map<string, BatchScoreEntry>();
-  for (const res of chunkResults) {
+  for (const { chunk, res } of chunkResults) {
     for (const item of res?.data?.scores ?? []) {
-      if (!item?.id) continue;
+      const pool =
+        typeof item.i === "number" && chunk[item.i]
+          ? chunk[item.i]
+          : item.id
+          ? chunk.find((p) => p.poolAddress === item.id)
+          : undefined;
+      if (!pool) continue;
+
       const score = Math.max(1, Math.min(99, Math.round(Number(item.score) || 50)));
       const verdict =
         item.verdict === "Bullish" || item.verdict === "Caution"
           ? item.verdict
           : "Neutral";
-      scoreMap.set(item.id, {
+      scoreMap.set(pool.poolAddress, {
         aiScore: score,
         aiVerdict: verdict,
         aiReason: String(item.reason || "").slice(0, 220),
