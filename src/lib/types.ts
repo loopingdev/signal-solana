@@ -53,6 +53,7 @@ export interface SolanaPoolItem {
   aiScore?: number | null;
   aiVerdict?: "Bullish" | "Neutral" | "Caution" | null;
   aiReason?: string | null;
+  aiRisk?: string | null;
   signals: EvidenceSignal[];
 }
 

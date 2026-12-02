@@ -20,6 +20,7 @@ interface BatchScoreEntry {
   aiScore: number;
   aiVerdict: "Bullish" | "Neutral" | "Caution";
   aiReason: string;
+  aiRisk: string;
 }
 
 const batchScoreCache = new Map<
@@ -137,53 +138,66 @@ export async function enrichPoolsWithOpenRouter(
     return applyBatchScores(pools, existing.scores);
   }
 
-  // Score up to 36 visible pools by volume in one compact JSON request
+  // Score all 36 visible pools in 2 parallel batches of 18 so every box gets rich, complete AI analysis
   const topPools = [...pools]
     .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
     .slice(0, 36);
 
-  const compactInput = topPools.map((p) => ({
-    id: p.poolAddress,
-    pair: `${p.baseTokenSymbol}/${p.quoteTokenSymbol}`,
-    dex: p.dexName,
-    ageH: p.ageHours ? Number(p.ageHours.toFixed(1)) : null,
-    chg24h: p.priceChange24h,
-    liqUsd: Math.round(p.reserveUsd),
-    vol24hUsd: Math.round(p.volume24hUsd),
-    volLiq: p.volToLiqRatio,
-    buyPct: p.buyRatioPct,
-    tx24h: p.buys24h + p.sells24h,
-  }));
-
-  const systemPrompt =
-    'You are an institutional Solana DEX risk & momentum analyst. Score each pool 0-99 based strictly on liquidity depth, Vol/Liq velocity, buy/sell flow balance, and pool age risk. Never predict prices. Return JSON: {"scores": [{"id": string, "score": number, "verdict": "Bullish"|"Neutral"|"Caution", "reason": string (concise 1-sentence analyst insight, max 16 words)}]}.';
-
-  const result = await callOpenRouterJson<{
-    scores?: Array<{
-      id: string;
-      score: number;
-      verdict: "Bullish" | "Neutral" | "Caution";
-      reason: string;
-    }>;
-  }>(systemPrompt, JSON.stringify(compactInput));
-
-  if (!result?.data?.scores) {
-    return existing ? applyBatchScores(pools, existing.scores) : pools;
+  const chunks: SolanaPoolItem[][] = [];
+  for (let i = 0; i < topPools.length; i += 18) {
+    chunks.push(topPools.slice(i, i + 18));
   }
 
+  const systemPrompt =
+    'You are SIGNAL, a sharp Solana DEX market analyst. For EVERY pool in the input array, write a clear, plain-English analysis grounded strictly in its live metrics (liquidity, 24h volume, Vol/Liq ratio, 1h & 24h price action, buy/sell flow, pool age). Never predict prices. Return JSON: {"scores": [{"id": string, "score": integer 1-99, "verdict": "Bullish"|"Neutral"|"Caution", "reason": string (1-2 clear, natural sentences explaining what is happening right now), "risk": string (short key risk to watch, max 12 words)}]}.';
+
+  const chunkResults = await Promise.all(
+    chunks.map((chunk) => {
+      const compactInput = chunk.map((p) => ({
+        id: p.poolAddress,
+        pair: `${p.baseTokenSymbol}/${p.quoteTokenSymbol}`,
+        dex: p.dexName,
+        ageH: p.ageHours ? Number(p.ageHours.toFixed(1)) : null,
+        chg1h: p.priceChange1h,
+        chg24h: p.priceChange24h,
+        liqUsd: Math.round(p.reserveUsd),
+        vol24hUsd: Math.round(p.volume24hUsd),
+        volLiq: p.volToLiqRatio,
+        buyPct: p.buyRatioPct,
+        tx24h: p.buys24h + p.sells24h,
+      }));
+      return callOpenRouterJson<{
+        scores?: Array<{
+          id: string;
+          score: number;
+          verdict: "Bullish" | "Neutral" | "Caution";
+          reason: string;
+          risk?: string;
+        }>;
+      }>(systemPrompt, JSON.stringify(compactInput));
+    })
+  );
+
   const scoreMap = new Map<string, BatchScoreEntry>();
-  for (const item of result.data.scores) {
-    if (!item?.id) continue;
-    const score = Math.max(1, Math.min(99, Math.round(Number(item.score) || 50)));
-    const verdict =
-      item.verdict === "Bullish" || item.verdict === "Caution"
-        ? item.verdict
-        : "Neutral";
-    scoreMap.set(item.id, {
-      aiScore: score,
-      aiVerdict: verdict,
-      aiReason: String(item.reason || "").slice(0, 140),
-    });
+  for (const res of chunkResults) {
+    for (const item of res?.data?.scores ?? []) {
+      if (!item?.id) continue;
+      const score = Math.max(1, Math.min(99, Math.round(Number(item.score) || 50)));
+      const verdict =
+        item.verdict === "Bullish" || item.verdict === "Caution"
+          ? item.verdict
+          : "Neutral";
+      scoreMap.set(item.id, {
+        aiScore: score,
+        aiVerdict: verdict,
+        aiReason: String(item.reason || "").slice(0, 220),
+        aiRisk: String(item.risk || "").slice(0, 100),
+      });
+    }
+  }
+
+  if (scoreMap.size === 0) {
+    return existing ? applyBatchScores(pools, existing.scores) : pools;
   }
 
   batchScoreCache.set(mode, {
@@ -207,6 +221,7 @@ function applyBatchScores(
       aiScore: ai.aiScore,
       aiVerdict: ai.aiVerdict,
       aiReason: ai.aiReason,
+      aiRisk: ai.aiRisk,
     };
   });
 }

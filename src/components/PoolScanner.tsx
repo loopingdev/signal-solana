@@ -422,11 +422,25 @@ export function PoolScanner({
               </div>
 
               {/* AI Analyst Insight */}
-              <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-300">
-                {hoveredPool.aiReason ||
-                  hoveredPool.signals[0]?.detail ||
-                  `${hoveredPool.liquidityHealth} liquidity pool with ${hoveredPool.volToLiqRatio}x 24h volume turnover and ${hoveredPool.buyRatioPct}% buy-side flow.`}
-              </p>
+              {hoveredPool.aiReason ? (
+                <div className="mt-2 space-y-1.5">
+                  <p className="text-[11px] leading-relaxed text-zinc-200">
+                    {hoveredPool.aiReason}
+                  </p>
+                  {hoveredPool.aiRisk && (
+                    <div className="rounded border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200">
+                      <span className="font-mono font-semibold uppercase text-amber-400">
+                        Watch:{" "}
+                      </span>
+                      {hoveredPool.aiRisk}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-zinc-500">
+                  Queued for next OpenRouter AI evaluation cycle — click tile for instant deep AI analysis.
+                </p>
+              )}
 
               {/* Quick Metrics */}
               <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded border border-zinc-800 bg-[#111318] p-2 font-mono text-[10px] tabular">
