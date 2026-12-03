@@ -134,7 +134,7 @@ export function SettingsPage() {
 
   if (loading || !config) {
     return (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 py-6 sm:px-6">
+      <main className="flex w-full flex-1 flex-col gap-3 px-3 py-4 pb-20 sm:px-5 sm:py-5 md:pb-6">
         <div className="h-20 animate-pulse rounded-lg bg-zinc-900" />
         <div className="h-64 animate-pulse rounded-lg bg-zinc-900" />
         <div className="h-64 animate-pulse rounded-lg bg-zinc-900" />
@@ -143,7 +143,7 @@ export function SettingsPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 py-6 sm:px-6">
+    <main className="flex w-full flex-1 flex-col gap-3 px-3 py-4 pb-20 sm:px-5 sm:py-5 md:pb-6">
       {/* Header & Master Toggle */}
       <section className="surface-card flex flex-wrap items-center justify-between gap-4 rounded-lg p-5">
         <div>
