@@ -21,10 +21,11 @@ SIGNAL is a real-time Solana market intelligence, DEX discovery, wallet portfoli
    - **OpenRouter AI Signal Analysis**: On-demand deep AI thesis, risk breakdown, and momentum verdict based on live pool & trade metrics.
    - Paginated **Live Onchain Trades** and **Liquidity Pools** tables (with dedicated 4-tab mobile layout: `Chart` | `AI & Stats` | `Trades` | `Pools`).
 
-3. **Solana Wallet Portfolio & Onchain History** (`/portfolio`)
+3. **Solana Wallet Portfolio, All Token Balances & Onchain History** (`/portfolio`)
    - Connect any Wallet Standard Solana wallet (Phantom, Solflare, Backpack, Jupiter, OKX, Coinbase, Trust, etc.) or paste **any** Solana wallet address to inspect.
-   - Displays **Total Portfolio (USD)**, **Highest Balance (USD)**, **Est. 24h P&L**, **Total Swap Volume (USD)**, **Native SOL**, **Allocation Bar**, and paginated **Holdings** (SOL + SPL + Token-2022) and **Transaction History**.
-   - Powered by **CoinGecko Onchain Wallets API** (`/wallets/{address}/pnl` & `/wallets/{address}/trades` on Pro/Analyst plans for all-time DEX swap volume & indexed trades) with automatic **Solana RPC** onchain DEX parser fallback (detecting Jupiter, Raydium, Orca, Meteora, PumpSwap, Pump.fun, OKX DEX, and DFlow across v0 Address Lookup Tables and program logs).
+   - **All Token Balances & Live Net Worth**: Scans native SOL (`getBalance`) and **all SPL & Token-2022 token accounts** (`getTokenAccountsByOwner`), aggregates balances by mint, and enriches every token with live CoinGecko/GeckoTerminal USD prices, logos, 24h change, USD value, and portfolio **Allocation Bar** percentages.
+   - **Last / Historical Balance & Highest Balance**: Reconstructs prior wallet balances by walking backward through parsed onchain SOL & token deltas (combined with CoinGecko Onchain Wallets PnL data) to compute **Highest Balance (USD)** and current drawdown/delta from high.
+   - **All-Time Swap Volume & Transaction History**: Powered by **CoinGecko Onchain Wallets API** (`/wallets/{address}/pnl` & `/wallets/{address}/trades` on Pro/Analyst plans for all-time DEX swap volume & indexed trades) with automatic **Solana RPC** onchain DEX parser fallback (detecting Jupiter, Raydium, Orca, Meteora, PumpSwap, Pump.fun, OKX DEX, and DFlow across v0 Address Lookup Tables and program logs).
 
 4. **Wallet-Locked Telegram AI Opportunity Alerts** (`/settings`)
    - Wallet-gated alert preferences with verified Telegram `@username` ownership (`/start SIG...` one-time verification code via `getUpdates`).
@@ -128,17 +129,18 @@ Follow these steps in order to verify every live feature:
    - **AI Signal Analysis**: Review the live OpenRouter AI thesis, catalysts, and risk factors.
    - **Live Trades & Liquidity Pools**: Paginate through real onchain swaps (10 per page) with Solscan tx links.
 
-### Step 4 — Wallet Portfolio, Swap Volume & Highest Balance (`/portfolio`)
+### Step 4 — Wallet Portfolio, All Token Holdings, Last/Highest Balance & Swap Volume (`/portfolio`)
 1. Navigate to **[http://localhost:3000/portfolio](http://localhost:3000/portfolio)**.
 2. Either click **Connect Wallet** (Phantom, Solflare, Backpack, Jupiter, OKX, etc.) **or** paste any public Solana wallet address into the inspect input — for example:
    ```text
    CUzz68q7BraxfLQuk2LXkJF3hL8SXLsB1F6t2rVXnKQt
    ```
 3. Click **Inspect Wallet** and verify:
-   - **Total Portfolio (USD)** and **Native SOL** live balances priced via CoinGecko.
-   - **Highest Balance (USD)** and percentage delta from high.
+   - **Total Portfolio (USD)**, **Native SOL**, and **Est. 24h P&L** across all held tokens priced live via CoinGecko.
+   - **All Token Holdings (SOL + SPL + Token-2022)**: Every non-zero token account is listed with live CoinGecko price, 24h %, USD value, allocation %, and direct link to its SIGNAL Token Intelligence page.
+   - **Highest Balance (USD)** & **Last/Prior Balance Reconstruction**: Reconstructed from onchain transaction deltas and CoinGecko PnL, showing the wallet's highest historical balance and `% from high`.
    - **Swap Volume (USD)** and swap count (`all-time swaps` via CoinGecko Onchain Wallets API when `COINGECKO_API_PLAN=pro`, or `recent swaps` via Solana RPC DEX parser fallback).
-   - **Holdings** and **Transaction History** with detected DEX venue badges (`Jupiter`, `Raydium`, `Orca`, `Meteora`, `PumpSwap`, `Pump.fun`) and direct Solscan links.
+   - **Parsed Transaction History**: Paginated swaps, sends, and receives with per-token balance deltas, USD values, detected DEX venue badges (`Jupiter`, `Raydium`, `Orca`, `Meteora`, `PumpSwap`, `Pump.fun`), and direct Solscan links.
 
 ### Step 5 — Wallet-Locked Telegram AI Alerts (`/settings`)
 1. Navigate to **[http://localhost:3000/settings](http://localhost:3000/settings)** and connect a Solana wallet.
