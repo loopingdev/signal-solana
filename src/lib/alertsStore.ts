@@ -1,4 +1,5 @@
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
 
 export interface AlertLogEntry {
@@ -33,7 +34,9 @@ export interface UserAlertConfig {
   updatedAt: string;
 }
 
-const CACHE_DIR = path.join(process.cwd(), ".cache");
+const CACHE_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "signal-solana-cache")
+  : path.join(process.cwd(), ".cache");
 const ALERTS_FILE = path.join(CACHE_DIR, "alert-configs.json");
 
 export function createDefaultAlertConfig(id: string): UserAlertConfig {

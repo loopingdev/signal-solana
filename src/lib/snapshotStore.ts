@@ -1,4 +1,5 @@
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
 import type { SolanaPoolItem } from "./types";
 import { fetchSolanaNewPools, fetchSolanaTrendingPools } from "./coingecko";
@@ -14,7 +15,9 @@ export interface PoolSnapshot {
   pools: SolanaPoolItem[];
 }
 
-const CACHE_DIR = path.join(process.cwd(), ".cache");
+const CACHE_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "signal-solana-cache")
+  : path.join(process.cwd(), ".cache");
 const IS_PRO_PLAN =
   Boolean(process.env.COINGECKO_API_KEY?.trim()) &&
   process.env.COINGECKO_API_PLAN?.trim().toLowerCase() === "pro";

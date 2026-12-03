@@ -1,4 +1,5 @@
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
 import type {
   PoolTrade,
@@ -10,7 +11,9 @@ import { formatAge, formatPct, formatUsd } from "./format";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const DEFAULT_MODEL = "google/gemini-2.0-flash-001";
-const CACHE_DIR = path.join(process.cwd(), ".cache");
+const CACHE_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "signal-solana-cache")
+  : path.join(process.cwd(), ".cache");
 
 // Cache AI batch scores for 2 minutes so 15s pool refreshes don't burn OpenRouter credits
 const BATCH_AI_TTL_MS = 120_000;
